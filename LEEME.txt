@@ -14,6 +14,10 @@ App web para el celular con los 3 pilares:
     Carrefour y marcas argentinas) con calorías, proteínas,
     carbohidratos, grasas y fibra. Metas diarias y agua.
   • Sueño: hora de acostarse y levantarse, calidad y promedios.
+  • Fotos del cambio: una por mes, con comparación antes/ahora.
+
+Cada cuenta puede tener foto de perfil y un PIN de 4 números (el
+PIN tapa la cuenta en la app; no encripta lo que está en la nube).
 
 El plan completo está en  G:\Mi unidad\Verano\Gym\
 (PLAN ENTRENAMIENTO.md, PLAN CORRER.md y BITACORA.md).
@@ -42,6 +46,9 @@ ARCHIVOS
   charts.js      → gráficos SVG
   app.js         → pantallas y navegación
   api/sync.js    → función de Vercel que guarda en Blob
+  api/foto.js    → función de Vercel que guarda las fotos de progreso
+  herramientas/gym.mjs → cargar peso, sueño o una salida desde la compu
+                 (node herramientas/gym.mjs ver)
   manifest.json + icon-*.png → para "Agregar a pantalla de inicio"
 
 CONSEJO

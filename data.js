@@ -14,8 +14,8 @@
   'use strict';
 
   const KEY = 'atletas_v1';
-  const TABLES = ['usuarios', 'sesiones', 'ejercicios', 'comidas', 'sueno', 'carreras', 'agua']; // ejercicios = legado
-  const SYNC_TABLES = ['usuarios', 'sesiones', 'comidas', 'sueno', 'carreras', 'agua'];
+  const TABLES = ['usuarios', 'sesiones', 'ejercicios', 'comidas', 'sueno', 'carreras', 'agua', 'fotos']; // ejercicios = legado
+  const SYNC_TABLES = ['usuarios', 'sesiones', 'comidas', 'sueno', 'carreras', 'agua', 'fotos'];
 
   /* ============================================================
      TIPOS DE EJERCICIO
@@ -226,7 +226,7 @@
   }
 
   /* ---------- Estado local ---------- */
-  function defaultData() { return { usuarios: [], sesiones: [], ejercicios: [], comidas: [], sueno: [], carreras: [], agua: [], _tomb: {}, _seeded: false, _counter: 0 }; }
+  function defaultData() { return { usuarios: [], sesiones: [], ejercicios: [], comidas: [], sueno: [], carreras: [], agua: [], fotos: [], _tomb: {}, _seeded: false, _counter: 0 }; }
   let cache = null;
 
   function load() {
@@ -435,6 +435,8 @@
     if (u.alturaCm === undefined) u.alturaCm = null;
     if (u.edad === undefined) u.edad = null;
     if (u.genero === undefined) u.genero = null;
+    if (u.pin === undefined) u.pin = null;            // hash del PIN (null = cuenta abierta)
+    if (u.avatar === undefined) u.avatar = null;      // foto de perfil (dataURL chica)
     if (!Array.isArray(u.pesoHistorial)) u.pesoHistorial = [];
     if (!Array.isArray(u.ejerciciosCustom)) u.ejerciciosCustom = [];
     if (!Array.isArray(u.objetivos)) u.objetivos = [];
@@ -1038,6 +1040,69 @@
   }
 
   /* ============================================================
+     FOTOS DE PROGRESO
+     La imagen grande vive en /api/foto (Vercel Blob privado).
+     Acá se guarda sólo la ficha + una miniatura chica para la grilla.
+     ============================================================ */
+  function getFotos(usuarioId) {
+    return (load().fotos || []).filter(f => f.usuarioId === usuarioId)
+      .slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  }
+  function fotoDe(id) { return (load().fotos || []).find(f => f.id === id) || null; }
+  function guardarFoto(usuarioId, datos) {
+    const c = load(); if (!Array.isArray(c.fotos)) c.fotos = [];
+    const f = {
+      id: datos.id || uid('FT'), usuarioId,
+      fecha: datos.fecha || todayISO(),
+      pose: datos.pose || 'frente',
+      nota: datos.nota || '',
+      thumb: datos.thumb || '',
+      peso: datos.peso != null && datos.peso !== '' ? num(datos.peso) : null,
+      enNube: !!datos.enNube,
+    };
+    return upsert('fotos', f);
+  }
+  function eliminarFoto(id) { borrar('fotos', id); }
+  // Meses (YYYY-MM) con al menos una foto
+  function mesesConFoto(usuarioId) {
+    return Array.from(new Set(getFotos(usuarioId).map(f => (f.fecha || '').slice(0, 7)))).sort().reverse();
+  }
+
+  /* ============================================================
+     PIN POR CUENTA (privacidad entre los dos)
+     Es un candado para que el otro no entre a tu cuenta.
+     No encripta los datos guardados.
+     ============================================================ */
+  async function hashPin(pin) {
+    const txt = 'gymverano:' + String(pin);
+    try {
+      if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {}
+    let h = 0; for (let i = 0; i < txt.length; i++) { h = (h * 31 + txt.charCodeAt(i)) | 0; }
+    return 'f' + (h >>> 0).toString(16);
+  }
+  async function ponerPin(usuarioId, pin) {
+    const u = getUsuario(usuarioId); if (!u) return null;
+    u.pin = pin ? await hashPin(pin) : null;
+    persistUsuario(u);
+    return u;
+  }
+  async function pinCorrecto(usuarioId, pin) {
+    const u = getUsuario(usuarioId); if (!u || !u.pin) return true;
+    return (await hashPin(pin)) === u.pin;
+  }
+  function tienePin(usuarioId) { const u = getUsuario(usuarioId); return !!(u && u.pin); }
+  function guardarAvatar(usuarioId, dataUrl) {
+    const u = getUsuario(usuarioId); if (!u) return null;
+    u.avatar = dataUrl || null;
+    persistUsuario(u);
+    return u;
+  }
+
+  /* ============================================================
      EXPORT / IMPORT
      ============================================================ */
   function exportar() { return JSON.stringify(load(), null, 2); }
@@ -1219,6 +1284,8 @@
     MOMENTOS, macrosDe, getComidas, agregarComida, editarComida, eliminarComida, totalesDia, alimentosRecientes, metasDe,
     horasEntre, getSueno, suenoDe, guardarSueno, eliminarSueno, promedioSueno,
     getCarreras, guardarCarrera, eliminarCarrera, aguaDe, sumarAgua, crearAlimentoCustom, getAlimentos,
+    getFotos, fotoDe, guardarFoto, eliminarFoto, mesesConFoto,
+    ponerPin, pinCorrecto, tienePin, guardarAvatar,
     syncAhora() { return Cloud.flush().then(() => Cloud.pullAll()); },
     get syncEstado() { return Cloud.estado(); },
     init, get cloudEnabled() { return Cloud.enabled; }, onRemoteChange: null, onSyncState: null,

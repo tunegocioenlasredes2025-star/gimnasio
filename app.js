@@ -31,6 +31,10 @@
     drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg>',
     swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
     dup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.8A1 1 0 0 1 8.7 4h6.6a1 1 0 0 1 .9.5L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5 4.2 5 8.6A5 5 0 0 1 7 12c0-2 1-3.4 1-3.4S9 11 11 11c1.4 0 1.6-1.4 1-3-.5-1.3-.5-3.3 0-5Z"/><path d="M12 21a6 6 0 0 0 6-6"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
   };
 
   const CAMPO = {
@@ -51,13 +55,114 @@
     periodo: 30,
     fechaComidas: null,  // día que se mira en Comidas
     filtroAl: 'todos',   // filtro del buscador de alimentos
+    fotoPose: 'frente',  // pose que se mira en Fotos
+    comparar: [],        // ids de fotos elegidas para comparar
   };
-  const SUBTABS_MAS = ['mas', 'rutinas', 'correr', 'analisis', 'historial', 'objetivos'];
+  const SUBTABS_MAS = ['mas', 'rutinas', 'correr', 'analisis', 'historial', 'objetivos', 'fotos'];
 
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   function fechaLinda(iso) { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); return `${DIAS[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()]}`; }
   function fechaCorta(iso) { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); return `${d.getDate()} ${MESES[d.getMonth()]}`; }
+  function mesLindo(ym) { if (!ym) return ''; const [a, m] = ym.split('-'); return `${cap(MESES[+m - 1])} ${a}`; }
+
+  /* ---------- Reloj propio (los de Android/iPhone se bugueaban) ---------- */
+  function horaValida(v, porDefecto) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || ''));
+    if (!m) return porDefecto;
+    const h = Math.min(23, Math.max(0, +m[1])), mi = Math.min(59, Math.max(0, +m[2]));
+    return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+  }
+  function relojHtml(id, valor, porDefecto) {
+    const v = horaValida(valor, porDefecto);
+    const [hh, mm] = v.split(':');
+    const minutos = Array.from(new Set([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, +mm])).sort((a, b) => a - b);
+    const horas = Array.from({ length: 24 }, (_, i) => i);
+    return `<div class="reloj" id="${id}" data-v="${esc(v)}">
+      <select class="rj-h" aria-label="Hora">${horas.map(h => `<option value="${String(h).padStart(2, '0')}" ${String(h).padStart(2, '0') === hh ? 'selected' : ''}>${String(h).padStart(2, '0')}</option>`).join('')}</select>
+      <span class="rj-sep">:</span>
+      <select class="rj-m" aria-label="Minutos">${minutos.map(m => `<option value="${String(m).padStart(2, '0')}" ${String(m).padStart(2, '0') === mm ? 'selected' : ''}>${String(m).padStart(2, '0')}</option>`).join('')}</select>
+    </div>`;
+  }
+  function leerReloj(id) {
+    const c = $('#' + id); if (!c) return '00:00';
+    const h = $('.rj-h', c), m = $('.rj-m', c);
+    return (h ? h.value : '00') + ':' + (m ? m.value : '00');
+  }
+  function onReloj(id, fn) {
+    const c = $('#' + id); if (!c) return;
+    $$('select', c).forEach(s => s.addEventListener('change', fn));
+  }
+
+  /* ---------- Avatares ---------- */
+  function avatarHtml(u, cls) {
+    const c = 'ava ' + (cls || '');
+    if (u && u.avatar) return `<span class="${c}"><img src="${esc(u.avatar)}" alt=""/></span>`;
+    return `<span class="${c} txt">${esc(((u && u.nombre) || '?').slice(0, 1).toUpperCase())}</span>`;
+  }
+
+  /* ---------- Fotos: comprimir y subir ---------- */
+  async function aBitmap(file) {
+    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {}
+    return await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onerror = () => rej(new Error('No se pudo leer la foto'));
+      fr.onload = () => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo abrir la foto')); i.src = fr.result; };
+      fr.readAsDataURL(file);
+    });
+  }
+  async function comprimir(file, maxLado, calidad) {
+    const bmp = await aBitmap(file);
+    const W = bmp.width || bmp.naturalWidth, H = bmp.height || bmp.naturalHeight;
+    const f = Math.min(1, maxLado / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * f)), h = Math.max(1, Math.round(H * f));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    if (bmp.close) { try { bmp.close(); } catch (e) {} }
+    return { dataUrl: c.toDataURL('image/jpeg', calidad), w, h };
+  }
+  function elegirArchivo(conCamara) {
+    return new Promise(res => {
+      const i = document.createElement('input');
+      i.type = 'file'; i.accept = 'image/*';
+      if (conCamara) i.setAttribute('capture', 'environment');
+      i.style.position = 'fixed'; i.style.left = '-9999px';
+      document.body.appendChild(i);
+      i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); res(f || null); });
+      i.click();
+    });
+  }
+  async function subirFotoNube(id, dataUrl) {
+    const blob = await (await fetch(dataUrl)).blob();
+    const r = await fetch('/api/foto?id=' + encodeURIComponent(id), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    if (!r.ok) throw new Error('No se pudo subir (' + r.status + ')');
+  }
+
+  // Si no hay señal, la foto grande queda en el celular y se sube después
+  const PEND_FOTOS = 'gym_fotos_pend';
+  function fotosPendientes() { try { return JSON.parse(localStorage.getItem(PEND_FOTOS) || '[]'); } catch (e) { return []; } }
+  function guardarPendientes(arr) { try { localStorage.setItem(PEND_FOTOS, JSON.stringify(arr.slice(-3))); } catch (e) {} }
+  function encolarFoto(usuarioId, id, dataUrl) {
+    const arr = fotosPendientes().filter(x => x.id !== id);
+    arr.push({ usuarioId, id, dataUrl });
+    guardarPendientes(arr);
+  }
+  async function subirPendientes() {
+    const arr = fotosPendientes();
+    if (!arr.length || !navigator.onLine) return;
+    const quedan = [];
+    for (const x of arr) {
+      try {
+        await subirFotoNube(x.id, x.dataUrl);
+        const f = DB.fotoDe(x.id);
+        if (f) DB.guardarFoto(x.usuarioId, Object.assign({}, f, { enNube: true }));
+      } catch (e) { quedan.push(x); }
+    }
+    guardarPendientes(quedan);
+    if (quedan.length !== arr.length && state.tab === 'fotos' && puedeRefrescar()) render();
+  }
+  function urlFoto(f) { return f && f.enNube ? '/api/foto?id=' + encodeURIComponent(f.id) : (f && f.thumb) || ''; }
 
   /* ============================================================ ARRANQUE ============================================================ */
   async function start() {
@@ -68,6 +173,8 @@
     if (last && DB.getUsuario(last)) { state.usuarioId = last; render(); }
     else renderSelectorUsuario();
     actualizarBadgeNube();
+    subirPendientes();
+    window.addEventListener('online', subirPendientes);
   }
   function actualizarBadgeNube() {
     const b = $('#cloud-badge'); if (!b) return;
@@ -101,11 +208,12 @@
         <div class="user-grid">
           ${usuarios.map(u => `
             <button class="user-card" data-id="${u.id}">
-              <span class="user-avatar">${esc(u.nombre.slice(0, 1).toUpperCase())}</span>
+              ${avatarHtml(u, 'user-avatar')}
               <span class="user-name">${esc(u.nombre)}</span>
+              ${u.pin ? '<span class="user-lock">' + ICONS.lock + ' con PIN</span>' : ''}
             </button>`).join('')}
           <button class="user-card add" id="add-user">
-            <span class="user-avatar">＋</span>
+            <span class="ava user-avatar txt">＋</span>
             <span class="user-name">Nuevo</span>
           </button>
         </div>
@@ -148,10 +256,108 @@
     setTimeout(() => { const n = $('#nu-nombre'); if (n) n.focus(); }, 50);
   }
 
-  function entrar(usuarioId) {
+  const DIAS_RECORDAR = 60;
+  function pinRecordado(id) {
+    const t = +(lsGet('gym_pin_' + id, 0) || 0);
+    return t && (Date.now() - t) < DIAS_RECORDAR * 86400000;
+  }
+  function recordarPin(id, si) {
+    try { si ? localStorage.setItem('gym_pin_' + id, String(Date.now())) : localStorage.removeItem('gym_pin_' + id); } catch (e) {}
+  }
+
+  function entrar(usuarioId, yaVerificado) {
+    const u = DB.getUsuario(usuarioId);
+    if (u && u.pin && !yaVerificado && !pinRecordado(usuarioId)) { pedirPin(u); return; }
     state.usuarioId = usuarioId; state.tab = 'inicio'; state.rutinaEditId = null;
     localStorage.setItem('atletas_last_user', usuarioId);
     render();
+  }
+
+  /* ---------- Teclado de PIN ---------- */
+  function pedirPin(u) {
+    let val = '';
+    abrirModal(`
+      <div class="pin-box">
+        ${avatarHtml(u, 'xl')}
+        <h3>Hola, ${esc(u.nombre)}</h3>
+        <p class="muted">Tu PIN de 4 números</p>
+        <div class="pin-dots" id="pin-dots">${'<span></span>'.repeat(4)}</div>
+        <div class="pin-pad" id="pin-pad">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}
+          <button data-k="x" class="alt">←</button>
+          <button data-k="0">0</button>
+          <button data-k="ok" class="go">✓</button>
+        </div>
+        <label class="pin-rec"><input type="checkbox" id="pin-rec" checked/> <span>No volver a pedirlo en este celular</span></label>
+        <button class="btn-ghost btn-block" data-close>Cancelar</button>
+      </div>`);
+    const pintar = () => {
+      $$('#pin-dots span').forEach((s, i) => s.classList.toggle('on', i < val.length));
+      $('#pin-dots').classList.remove('mal');
+    };
+    const probar = async () => {
+      const ok = await DB.pinCorrecto(u.id, val);
+      if (!ok) {
+        const d = $('#pin-dots'); if (d) { d.classList.add('mal'); }
+        val = ''; setTimeout(() => { if ($('#pin-dots')) pintar(); }, 450);
+        toast('PIN incorrecto');
+        return;
+      }
+      const rec = $('#pin-rec');
+      recordarPin(u.id, !rec || rec.checked);
+      cerrarModal();
+      entrar(u.id, true);
+    };
+    $$('#pin-pad button').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.k;
+      if (k === 'x') val = val.slice(0, -1);
+      else if (k === 'ok') { if (val.length >= 4) probar(); return; }
+      else if (val.length < 4) val += k;
+      pintar();
+      if (val.length === 4) setTimeout(probar, 120);
+    }));
+    pintar();
+  }
+
+  /* ---------- Configurar PIN ---------- */
+  function formPin() {
+    const u = DB.getUsuario(state.usuarioId); if (!u) return;
+    abrirModal(`
+      <div class="modal-head"><h3>Cuenta privada</h3><button class="modal-x" data-close>×</button></div>
+      <p class="muted" style="margin-bottom:14px">Con un PIN, nadie entra a tu cuenta desde la app sin saberlo. Se pide una vez por celular.</p>
+      <div class="form-grid">
+        <label class="field block"><span>PIN nuevo (4 números)</span><input id="pn-1" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"/></label>
+        <label class="field block"><span>Repetilo</span><input id="pn-2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"/></label>
+      </div>
+      <button class="btn-primary btn-block" id="pn-ok">${u.pin ? 'Cambiar PIN' : 'Activar PIN'}</button>
+      ${u.pin ? '<button class="btn-ghost btn-block" id="pn-off">Sacar el PIN</button>' : ''}
+      <p class="muted" style="margin-top:12px;font-size:12px">Ojo: el PIN tapa la cuenta en la app, no encripta los datos guardados en la nube.</p>
+    `);
+    $('#pn-ok').addEventListener('click', async () => {
+      const a = $('#pn-1').value.trim(), b = $('#pn-2').value.trim();
+      if (!/^\d{4}$/.test(a)) { toast('Tienen que ser 4 números'); return; }
+      if (a !== b) { toast('Los dos PIN no son iguales'); return; }
+      await DB.ponerPin(u.id, a);
+      recordarPin(u.id, true);
+      cerrarModal(); toast('PIN activado ✓'); render();
+    });
+    const off = $('#pn-off');
+    if (off) off.addEventListener('click', async () => {
+      await DB.ponerPin(u.id, null); recordarPin(u.id, false);
+      cerrarModal(); toast('PIN sacado'); render();
+    });
+  }
+
+  /* ---------- Foto de perfil ---------- */
+  async function cambiarAvatar() {
+    const f = await elegirArchivo(false);
+    if (!f) return;
+    try {
+      toast('Preparando la foto…');
+      const { dataUrl } = await comprimir(f, 200, 0.72);
+      DB.guardarAvatar(state.usuarioId, dataUrl);
+      toast('Foto de perfil lista ✓'); cerrarModal(); render();
+    } catch (e) { toast('No se pudo usar esa foto'); }
   }
 
   /* ============================================================ PERFIL FÍSICO ============================================================ */
@@ -159,8 +365,16 @@
     const u = DB.getUsuario(state.usuarioId); if (!u) return;
     const hist = (u.pesoHistorial || []).slice().reverse();
     abrirModal(`
-      <div class="modal-head"><h3>Perfil físico</h3><button class="modal-x" data-close>×</button></div>
-      <p class="muted" style="margin-bottom:14px">${esc(u.nombre)} · con esto se calculan tus metas y tu fuerza relativa. Pesate 1 vez por semana, en ayunas.</p>
+      <div class="modal-head"><h3>Perfil</h3><button class="modal-x" data-close>×</button></div>
+      <div class="pf-foto">
+        ${avatarHtml(u, 'xl')}
+        <div>
+          <strong>${esc(u.nombre)}</strong>
+          <button class="btn-sm" id="pf-foto">${u.avatar ? 'Cambiar foto' : 'Poner foto'}</button>
+          ${u.avatar ? '<button class="btn-sm ghost" id="pf-foto-off">Sacar</button>' : ''}
+        </div>
+      </div>
+      <p class="muted" style="margin-bottom:14px">Con el peso y la altura se calculan tus metas y tu fuerza relativa. Pesate 1 vez por semana, en ayunas.</p>
       <div class="form-grid">
         <div class="meta-row">
           <label class="field"><span>Peso corporal (kg)</span><input id="pf-peso" type="number" inputmode="decimal" value="${u.pesoCorporal != null ? u.pesoCorporal : ''}" placeholder="78"/></label>
@@ -179,6 +393,9 @@
       </div>` : ''}
     `);
     $('#pf-metas').addEventListener('click', formMetas);
+    $('#pf-foto').addEventListener('click', cambiarAvatar);
+    const fo = $('#pf-foto-off');
+    if (fo) fo.addEventListener('click', () => { DB.guardarAvatar(state.usuarioId, null); cerrarModal(); render(); });
     $('#pf-guardar').addEventListener('click', () => {
       DB.actualizarPerfilFisico(state.usuarioId, {
         pesoCorporal: $('#pf-peso').value, alturaCm: $('#pf-altura').value,
@@ -195,7 +412,8 @@
     const u = DB.getUsuario(state.usuarioId);
     if (!u) { renderSelectorUsuario(); return; }
     $('#header-user').textContent = u.nombre;
-    $('#header-avatar').textContent = u.nombre.slice(0, 1).toUpperCase();
+    $('#header-avatar').innerHTML = u.avatar ? `<img src="${esc(u.avatar)}" alt=""/>` : esc(u.nombre.slice(0, 1).toUpperCase());
+    $('#header-avatar').classList.toggle('con-foto', !!u.avatar);
     const navTab = SUBTABS_MAS.includes(state.tab) ? 'mas' : state.tab;
     $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === navTab));
 
@@ -209,6 +427,7 @@
     else if (state.tab === 'comidas') view.innerHTML = vistaComidas(u);
     else if (state.tab === 'sueno') view.innerHTML = vistaSueno(u);
     else if (state.tab === 'correr') view.innerHTML = vistaCorrer(u);
+    else if (state.tab === 'fotos') view.innerHTML = vistaFotos(u);
     else if (state.tab === 'mas') view.innerHTML = vistaMas(u);
     view.scrollTop = 0; window.scrollTo(0, 0);
     bindVista();
@@ -234,27 +453,53 @@
   function ayerISO(f) { const d = new Date((f || DB.todayISO()) + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); }
   function sumarDias(f, n) { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
 
-  function cardHoyToca(u) {
+  function diasEntre(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000); }
+
+  // La línea de correr: siempre se ve cuándo es la próxima salida
+  function lineaCorrer(u, hoy, tipoHoy) {
+    const p = DB.PLAN_CORRER.find(x => x.fecha >= hoy);
+    if (!p) return '';
+    const hecha = DB.getCarreras(u.id).some(c => c.fecha === p.fecha);
+    const d = diasEntre(hoy, p.fecha);
+    if (tipoHoy === 'correr' && d === 0) return '';
+    const cuando = d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : `${DIAS[new Date(p.fecha + 'T12:00:00').getDay()]} ${fechaCorta(p.fecha)}`;
+    return `<div class="hoy-extra ${hecha ? 'ok' : ''}">
+      <span class="he-ico">${ICONS.run}</span>
+      <span class="he-txt"><b>${cuando}</b> · correr ${esc(p.txt)} <span class="muted">· 7:30</span></span>
+      ${hecha ? '<span class="he-ok">✔</span>' : ''}
+    </div>`;
+  }
+
+  function cardHoyToca(u, compacta) {
     const hoy = DB.todayISO();
     const h = DB.hoyToca(u.id, hoy);
     const hechoGym = DB.getSesiones(u.id).some(s => s.fecha === hoy);
     const hechoRun = DB.getCarreras(u.id).some(c => c.fecha === hoy);
-    let ico = ICONS.dumbbell, titulo = 'Hoy toca', cuerpo = esc(h.texto), btn = '';
+    let ico = ICONS.dumbbell, cuerpo = esc(h.texto), btn = '', tono = 'gym';
     if (h.tipo === 'gym') {
-      cuerpo = `<strong>${esc(h.rutina ? h.rutina.nombre : 'Gym')}</strong><span class="muted">${esc(h.rutina ? h.rutina.sub || '' : '')}${h.descarga ? ' · descarga: mitad de series' : ''}</span>`;
+      cuerpo = `<strong>${esc(h.rutina ? h.rutina.nombre : 'Gym')}</strong><span class="hoy-sub">${esc(h.rutina ? h.rutina.sub || '' : '')}${h.descarga ? ' · descarga: mitad de series' : ''}</span><span class="hoy-hora">${ICONS.clock} 8:00 · Inguz Box</span>`;
       btn = hechoGym ? `<span class="hecho">✔ Hecho</span>` : (h.rutina ? `<button class="btn-primary" id="hoy-empezar" data-rutina="${h.rutina.id}">Empezar</button>` : '');
     } else if (h.tipo === 'correr') {
-      ico = ICONS.run;
-      cuerpo = `<strong>Correr${h.plan ? ' · ' + h.plan.min + "' corriendo" : ''}</strong><span class="muted">${esc(h.texto)} · temprano, antes de las 8:30</span>`;
+      ico = ICONS.run; tono = 'run';
+      cuerpo = `<strong>Correr${h.plan ? ' · ' + h.plan.min + "' corriendo" : ''}</strong><span class="hoy-sub">${esc(h.texto)}</span><span class="hoy-hora">${ICONS.clock} 7:30, antes de que pegue el sol</span>`;
       btn = hechoRun ? `<span class="hecho">✔ Hecho</span>` : `<button class="btn-primary" id="hoy-correr">Cargar</button>`;
     } else if (h.tipo === 'pruebas') {
-      cuerpo = `<strong>Día de pruebas</strong><span class="muted">${esc(h.texto)}</span>`;
+      tono = 'test';
+      cuerpo = `<strong>Día de pruebas</strong><span class="hoy-sub">${esc(h.texto)}</span>`;
       btn = hechoGym ? `<span class="hecho">✔ Hecho</span>` : `<button class="btn-primary" id="hoy-libre">Cargar</button>`;
     } else {
-      ico = ICONS.moon;
-      cuerpo = `<strong>Descanso</strong><span class="muted">${esc(h.texto)}</span>`;
+      ico = ICONS.moon; tono = 'rest';
+      cuerpo = `<strong>Descanso</strong><span class="hoy-sub">${esc(h.texto)}</span>`;
     }
-    return `<div class="card hoy-card"><span class="hoy-ico">${ico}</span><div class="hoy-body"><span class="hoy-lbl">${titulo} · ${fechaLinda(hoy)}</span>${cuerpo}</div>${btn}</div>`;
+    const extra = compacta ? '' : lineaCorrer(u, hoy, h.tipo);
+    return `<div class="card hoy-card ${tono}">
+      <div class="hoy-main">
+        <span class="hoy-ico">${ico}</span>
+        <div class="hoy-body"><span class="hoy-lbl">Hoy toca · ${fechaLinda(hoy)}</span>${cuerpo}</div>
+        ${btn}
+      </div>
+      ${extra}
+    </div>`;
   }
 
   function cardPilares(u) {
@@ -346,17 +591,19 @@
   }
   function vistaElegirSesion() {
     const rutinas = DB.getRutinas(state.usuarioId);
+    const hoy = DB.todayISO();
+    const h = DB.hoyToca(state.usuarioId, hoy);
+    const idHoy = h.rutina ? h.rutina.id : null;
+    const hecho = DB.getSesiones(state.usuarioId).some(s => s.fecha === hoy);
     const cards = rutinas.map((r, i) => `
-      <button class="session-pick" data-rutina="${r.id}">
+      <button class="session-pick ${r.id === idHoy ? 'es-hoy' : ''}" data-rutina="${r.id}">
         <div class="sp-badge">${i + 1}</div>
-        <div class="sp-body"><strong>${esc(r.nombre)}</strong><span class="muted">${esc(r.sub || '')}${r.sub ? ' · ' : ''}${(r.ejercicios || []).length} ejercicios</span></div>
+        <div class="sp-body"><strong>${esc(r.nombre)}${r.id === idHoy ? ` <span class="tag-hoy">${hecho ? 'HOY ✔' : 'HOY'}</span>` : ''}</strong><span class="muted">${esc(r.sub || '')}${r.sub ? ' · ' : ''}${(r.ejercicios || []).length} ejercicios</span></div>
         <span class="sp-arrow">›</span>
       </button>`).join('');
-    const u = DB.getUsuario(state.usuarioId);
     return `
     <section class="view-section">
-      <div class="section-head"><h2>Entrenar</h2><p class="muted">Elegí la rutina o cargá una salida a correr</p></div>
-      ${cardHoyToca(u)}
+      <div class="section-head"><h2>Entrenar</h2><p class="muted">${idHoy ? 'Tu rutina de hoy está marcada' : 'Elegí la rutina o cargá una salida a correr'}</p></div>
       ${rutinas.length ? `<div class="session-list">${cards}</div>` : `<p class="empty">No tenés rutinas. Creá una en Más → Rutinas.</p>`}
       <button class="session-pick ghost" id="pick-correr">
         <div class="sp-badge run">${ICONS.run}</div>
@@ -383,9 +630,22 @@
       </div>
       <div class="card meta-card">
         <input class="input-title" id="meta-tipo" value="${esc(b.tipoSesion)}" placeholder="Nombre de la sesión"/>
-        <div class="meta-row">
-          <label class="field"><span>Fecha</span><input type="date" id="meta-fecha" value="${esc(b.fecha)}"/></label>
-          <label class="field"><span>Duración (min)</span><input type="number" inputmode="numeric" id="meta-duracion" value="${esc(b.duracion)}" placeholder="—"/></label>
+        <div class="field block">
+          <span>Día</span>
+          <div class="chips" id="meta-dias">
+            <button class="chip ${b.fecha === DB.todayISO() ? 'active' : ''}" data-dia="0">Hoy</button>
+            <button class="chip ${b.fecha === ayerISO(DB.todayISO()) ? 'active' : ''}" data-dia="1">Ayer</button>
+            <button class="chip ${b.fecha !== DB.todayISO() && b.fecha !== ayerISO(DB.todayISO()) ? 'active' : ''}" data-dia="otro">Otro día</button>
+          </div>
+          <input type="date" id="meta-fecha" class="input-ancho ${b.fecha !== DB.todayISO() && b.fecha !== ayerISO(DB.todayISO()) ? '' : 'hidden'}" value="${esc(b.fecha)}"/>
+          <span class="campo-eco" id="meta-fecha-eco">${fechaLinda(b.fecha)}</span>
+        </div>
+        <div class="field block" style="margin-bottom:0">
+          <span>Cuánto duró</span>
+          <div class="chips" id="meta-durs">
+            ${[45, 60, 75, 90].map(n => `<button class="chip ${+b.duracion === n ? 'active' : ''}" data-dur="${n}">${n} min</button>`).join('')}
+          </div>
+          <input type="number" inputmode="numeric" id="meta-duracion" class="input-ancho" value="${esc(b.duracion)}" placeholder="o escribí los minutos"/>
         </div>
       </div>
       <div id="ejercicios-cont">${ejHtml}</div>
@@ -886,7 +1146,7 @@
     if (state.tab === 'objetivos') bindObjetivos();
 
     // ENTRENAR
-    $$('.session-pick').forEach(b => b.addEventListener('click', () => iniciarSesion(b.dataset.rutina)));
+    $$('.session-pick[data-rutina]').forEach(b => b.addEventListener('click', () => iniciarSesion(b.dataset.rutina)));
     const irRut = $('#ir-rutinas'); if (irRut) irRut.addEventListener('click', () => irA('rutinas'));
     if (state.borrador) bindFormulario();
 
@@ -944,6 +1204,37 @@
 
   function bindFormulario() {
     $('#cancelar-sesion').addEventListener('click', () => { state.borrador = null; state.editandoId = null; render(); });
+
+    // Día: Hoy / Ayer / Otro día (el calendario del celular sólo aparece si hace falta)
+    const inFecha = $('#meta-fecha'), eco = $('#meta-fecha-eco');
+    const pintarFecha = () => {
+      if (eco) eco.textContent = fechaLinda(inFecha.value);
+      const hoy = DB.todayISO(), ayer = ayerISO(hoy);
+      $$('#meta-dias .chip').forEach(c => {
+        const d = c.dataset.dia;
+        const act = d === '0' ? inFecha.value === hoy : d === '1' ? inFecha.value === ayer : (inFecha.value !== hoy && inFecha.value !== ayer);
+        c.classList.toggle('active', act);
+      });
+    };
+    $$('#meta-dias .chip').forEach(c => c.addEventListener('click', () => {
+      const d = c.dataset.dia;
+      if (d === 'otro') { inFecha.classList.remove('hidden'); try { inFecha.showPicker ? inFecha.showPicker() : inFecha.focus(); } catch (e) { inFecha.focus(); } }
+      else { inFecha.value = d === '0' ? DB.todayISO() : ayerISO(DB.todayISO()); inFecha.classList.add('hidden'); }
+      state.borrador.fecha = inFecha.value;
+      pintarFecha();
+    }));
+    inFecha.addEventListener('change', () => { state.borrador.fecha = inFecha.value || DB.todayISO(); pintarFecha(); });
+    pintarFecha();
+
+    // Duración: botones + campo libre
+    const inDur = $('#meta-duracion');
+    const pintarDur = () => $$('#meta-durs .chip').forEach(c => c.classList.toggle('active', +c.dataset.dur === num(inDur.value)));
+    $$('#meta-durs .chip').forEach(c => c.addEventListener('click', () => {
+      inDur.value = num(inDur.value) === +c.dataset.dur ? '' : c.dataset.dur;
+      state.borrador.duracion = inDur.value; pintarDur();
+    }));
+    inDur.addEventListener('input', () => { state.borrador.duracion = inDur.value; pintarDur(); });
+    pintarDur();
     ['#guardar-sesion', '#guardar-sesion-2'].forEach(sel => { const el = $(sel); if (el) el.addEventListener('click', guardar); });
     const del = $('#eliminar-sesion');
     if (del) del.addEventListener('click', () => { if (confirm('¿Eliminar este entrenamiento? No se puede deshacer.')) { DB.eliminarSesion(state.editandoId); state.borrador = null; state.editandoId = null; state.tab = 'historial'; render(); } });
@@ -1264,9 +1555,9 @@
       <div class="section-head"><h2>Sueño</h2><p class="muted">A tu edad: 8 a 10 horas. El músculo se arma durmiendo.</p></div>
       <div class="card">
         <div class="card-head"><h3>¿Cómo dormiste anoche?</h3><span class="muted">${fechaCorta(hoy)}</span></div>
-        <div class="meta-row">
-          <label class="field"><span>Me acosté</span><input type="time" id="su-acost" value="${reg ? esc(reg.acostarse) : esc(lsGet('gym_ult_acost', '23:00'))}"/></label>
-          <label class="field"><span>Me levanté</span><input type="time" id="su-lev" value="${reg ? esc(reg.levantarse) : esc(lsGet('gym_ult_lev', '07:00'))}"/></label>
+        <div class="sueno-row">
+          <div class="field"><span>Me acosté</span>${relojHtml('su-acost', reg ? reg.acostarse : lsGet('gym_ult_acost', '23:00'), '23:00')}</div>
+          <div class="field"><span>Me levanté</span>${relojHtml('su-lev', reg ? reg.levantarse : lsGet('gym_ult_lev', '07:00'), '07:00')}</div>
         </div>
         <div class="su-horas" id="su-horas"></div>
         <div class="field block"><span>¿Qué tal dormiste?</span>
@@ -1356,6 +1647,114 @@
     const del = $('#cr-del'); if (del) del.addEventListener('click', () => { if (confirm('¿Eliminar esta salida?')) { DB.eliminarCarrera(c.id); cerrarModal(); render(); } });
   }
 
+  /* ============================================================ VISTA · FOTOS DE PROGRESO ============================================================ */
+  const POSES = [['frente', 'De frente'], ['perfil', 'De perfil'], ['espalda', 'De espalda']];
+
+  function vistaFotos(u) {
+    const todas = DB.getFotos(u.id);
+    const pose = state.fotoPose;
+    const fotos = todas.filter(f => f.pose === pose);
+    const mesActual = DB.todayISO().slice(0, 7);
+    const hayDeEsteMes = todas.some(f => (f.fecha || '').slice(0, 7) === mesActual);
+    const nueva = fotos[0], vieja = fotos[fotos.length - 1];
+    const puedeComparar = fotos.length >= 2;
+
+    const porMes = {};
+    fotos.forEach(f => { const m = (f.fecha || '').slice(0, 7); (porMes[m] = porMes[m] || []).push(f); });
+
+    return `
+    <section class="view-section">
+      <div class="section-head"><h2>Tu cambio</h2><p class="muted">Una foto por mes. Misma luz, mismo lugar, misma pose: así se nota de verdad.</p></div>
+
+      ${!hayDeEsteMes ? `<div class="aviso-plan">📸 Todavía no tenés la foto de ${mesLindo(mesActual).toLowerCase()}. Sacala hoy y comparála el mes que viene.</div>` : ''}
+
+      <button class="btn-primary btn-block big" id="ft-nueva"><span class="bb-ico">${ICONS.camera}</span> Sacar foto de hoy</button>
+
+      <div class="chips chips-pose">${POSES.map(([k, l]) => `<button class="chip ${pose === k ? 'active' : ''}" data-pose="${k}">${l}</button>`).join('')}</div>
+
+      ${puedeComparar ? `
+      <div class="card comparar">
+        <div class="card-head"><h3>Antes y ahora</h3><span class="muted">${diasEntre(vieja.fecha, nueva.fecha)} días</span></div>
+        <div class="cmp-grid">
+          <figure><img src="${esc(urlFoto(vieja))}" alt="antes" loading="lazy"/><figcaption>${fechaCorta(vieja.fecha)}${vieja.peso ? ' · ' + dec(vieja.peso) + ' kg' : ''}</figcaption></figure>
+          <figure><img src="${esc(urlFoto(nueva))}" alt="ahora" loading="lazy"/><figcaption>${fechaCorta(nueva.fecha)}${nueva.peso ? ' · ' + dec(nueva.peso) + ' kg' : ''}</figcaption></figure>
+        </div>
+        ${vieja.peso && nueva.peso ? `<p class="cmp-dato">${nueva.peso > vieja.peso ? '+' : ''}${dec(nueva.peso - vieja.peso)} kg en el medio</p>` : ''}
+      </div>` : ''}
+
+      ${fotos.length ? Object.keys(porMes).sort().reverse().map(m => `
+        <div class="card">
+          <div class="card-head"><h3>${mesLindo(m)}</h3><span class="muted">${porMes[m].length} foto${porMes[m].length > 1 ? 's' : ''}</span></div>
+          <div class="ft-grid">
+            ${porMes[m].map(f => `<button class="ft-item" data-foto="${f.id}">
+              <img src="${esc(f.thumb || urlFoto(f))}" alt="" loading="lazy"/>
+              <span class="ft-fecha">${fechaCorta(f.fecha)}</span>
+              ${f.peso ? `<span class="ft-peso">${dec(f.peso)} kg</span>` : ''}
+            </button>`).join('')}
+          </div>
+        </div>`).join('') : `<p class="empty">Todavía no hay fotos ${pose === 'frente' ? 'de frente' : pose === 'perfil' ? 'de perfil' : 'de espalda'}. Sacate la primera: es la que más vale en dos meses.</p>`}
+    </section>`;
+  }
+
+  async function sacarFoto() {
+    const file = await elegirArchivo(true);
+    if (!file) return;
+    const u = DB.getUsuario(state.usuarioId);
+    let grande, thumb;
+    try {
+      toast('Preparando la foto…');
+      grande = await comprimir(file, 1200, 0.78);
+      thumb = await comprimir(file, 240, 0.6);
+    } catch (e) { toast('No se pudo usar esa foto'); return; }
+    abrirModal(`
+      <div class="modal-head"><h3>Foto de hoy</h3><button class="modal-x" data-close>×</button></div>
+      <img class="ft-preview" src="${esc(grande.dataUrl)}" alt=""/>
+      <div class="form-grid" style="margin-top:14px">
+        <div class="field block"><span>Pose</span>
+          <div class="chips" id="nf-pose">${POSES.map(([k, l]) => `<button class="chip ${state.fotoPose === k ? 'active' : ''}" data-pose="${k}">${l}</button>`).join('')}</div>
+        </div>
+        <label class="field block"><span>Peso de hoy (kg) · opcional</span><input id="nf-peso" type="number" inputmode="decimal" class="input-ancho" value="${u && u.pesoCorporal ? u.pesoCorporal : ''}" placeholder="${u && u.pesoCorporal ? u.pesoCorporal : '70'}"/></label>
+        <label class="field block"><span>Nota · opcional</span><input id="nf-nota" class="input-ancho" placeholder="Ej: después del gym, en ayunas"/></label>
+      </div>
+      <button class="btn-primary btn-block" id="nf-ok">Guardar la foto</button>
+    `);
+    let pose = state.fotoPose;
+    $$('#nf-pose .chip').forEach(b => b.addEventListener('click', () => { pose = b.dataset.pose; $$('#nf-pose .chip').forEach(x => x.classList.toggle('active', x === b)); }));
+    $('#nf-ok').addEventListener('click', async () => {
+      const btn = $('#nf-ok'); btn.disabled = true; btn.textContent = 'Guardando…';
+      const peso = $('#nf-peso').value, nota = $('#nf-nota').value.trim();
+      const f = DB.guardarFoto(state.usuarioId, { fecha: DB.todayISO(), pose, nota, peso, thumb: thumb.dataUrl, enNube: false });
+      if (peso) DB.actualizarPerfilFisico(state.usuarioId, { pesoCorporal: peso });
+      state.fotoPose = pose;
+      try {
+        await subirFotoNube(f.id, grande.dataUrl);
+        DB.guardarFoto(state.usuarioId, Object.assign({}, f, { enNube: true }));
+        cerrarModal(); toast('Foto guardada ✓'); state.tab = 'fotos'; render();
+      } catch (e) {
+        encolarFoto(state.usuarioId, f.id, grande.dataUrl);
+        cerrarModal(); toast('Guardada en el celu: se sube cuando haya señal'); state.tab = 'fotos'; render();
+      }
+    });
+  }
+
+  function verFoto(id) {
+    const f = DB.fotoDe(id); if (!f) return;
+    const etiqueta = (POSES.find(p => p[0] === f.pose) || ['', ''])[1];
+    abrirModal(`
+      <div class="modal-head"><div><h3>${fechaLinda(f.fecha)}</h3><span class="muted">${esc(etiqueta)}${f.peso ? ' · ' + dec(f.peso) + ' kg' : ''}</span></div><button class="modal-x" data-close>×</button></div>
+      <img class="ft-preview" src="${esc(urlFoto(f))}" alt="" onerror="this.src='${esc(f.thumb || '')}'"/>
+      ${f.nota ? `<p class="muted" style="margin-top:10px">${esc(f.nota)}</p>` : ''}
+      ${!f.enNube ? '<p class="muted" style="margin-top:10px">Esta foto todavía no subió a la nube (sólo está en este celular).</p>' : ''}
+      <button class="btn-danger btn-block" id="ft-del" style="margin-top:14px">Borrar esta foto</button>
+    `);
+    $('#ft-del').addEventListener('click', () => {
+      if (!confirm('¿Borrar la foto? No se puede deshacer.')) return;
+      DB.eliminarFoto(f.id);
+      fetch('/api/foto?id=' + encodeURIComponent(f.id), { method: 'DELETE' }).catch(() => {});
+      cerrarModal(); render();
+    });
+  }
+
   /* ============================================================ VISTA · MÁS ============================================================ */
   function vistaMas(u) {
     const items = [
@@ -1364,16 +1763,20 @@
       ['analisis', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M7 14l3.5-4 3 2.5L21 7"/></svg>', 'Progreso', 'Fuerza relativa y evolución'],
       ['historial', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>', 'Historial', 'Todos tus entrenamientos'],
       ['objetivos', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>', 'Objetivos', 'Metas para fin de febrero'],
+      ['fotos', ICONS.camera, 'Fotos del cambio', 'Una por mes para comparar'],
     ];
+    const fotos = DB.getFotos(u.id).length;
     return `
     <section class="view-section">
       <div class="section-head"><h2>Más</h2><p class="muted">${esc(u.nombre)}</p></div>
       <div class="session-list">
         ${items.map(([tab, ico, t, sub]) => `<button class="session-pick" data-goto="${tab}"><div class="sp-badge ico">${ico}</div><div class="sp-body"><strong>${t}</strong><span class="muted">${sub}</span></div><span class="sp-arrow">›</span></button>`).join('')}
-        <button class="session-pick" id="mas-perfil"><div class="sp-badge ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6"/></svg></div><div class="sp-body"><strong>Perfil y metas</strong><span class="muted">Peso, altura y metas de comida y sueño</span></div><span class="sp-arrow">›</span></button>
+        <button class="session-pick" id="mas-perfil"><div class="sp-badge ico">${avatarHtml(u, '')}</div><div class="sp-body"><strong>Perfil y metas</strong><span class="muted">Foto, peso, altura y metas</span></div><span class="sp-arrow">›</span></button>
+        <button class="session-pick" id="mas-pin"><div class="sp-badge ico">${ICONS.lock}</div><div class="sp-body"><strong>Cuenta privada</strong><span class="muted">${u.pin ? 'PIN activado' : 'Poné un PIN para que sea sólo tuya'}</span></div><span class="sp-arrow">›</span></button>
       </div>
       <button class="btn-ghost btn-block" id="mas-sync">Sincronizar ahora</button>
       <button class="btn-ghost btn-block" id="mas-cambiar">Cambiar de atleta</button>
+      <p class="muted m-total">${fotos} foto${fotos === 1 ? '' : 's'} de progreso guardadas</p>
     </section>`;
   }
 
@@ -1409,11 +1812,15 @@
     }
     if (state.tab === 'sueno') {
       let cal = (DB.suenoDe(state.usuarioId, DB.todayISO()) || {}).calidad || null;
-      const calc = () => { const h = DB.horasEntre($('#su-acost').value, $('#su-lev').value); $('#su-horas').innerHTML = `<b>${dec(h)} h</b> <span class="muted">${h >= 8 ? 'bien ahí' : h >= 7 ? 'casi: un poco más' : 'poco: tratá de acostarte antes'}</span>`; };
-      ['#su-acost', '#su-lev'].forEach(sel => $(sel).addEventListener('input', calc)); calc();
+      const calc = () => {
+        const h = DB.horasEntre(leerReloj('su-acost'), leerReloj('su-lev'));
+        const cls = h >= 8 ? 'ok' : h >= 7 ? 'mid' : 'low';
+        $('#su-horas').innerHTML = `<b class="${cls}">${dec(h)} h</b> <span class="muted">${h >= 8 ? 'bien ahí' : h >= 7 ? 'casi: un poco más' : 'poco: tratá de acostarte antes'}</span>`;
+      };
+      onReloj('su-acost', calc); onReloj('su-lev', calc); calc();
       $$('#su-cal .chip').forEach(b => b.addEventListener('click', () => { cal = +b.dataset.c; $$('#su-cal .chip').forEach(x => x.classList.toggle('active', x === b)); }));
       $('#su-ok').addEventListener('click', () => {
-        const a = $('#su-acost').value, l = $('#su-lev').value;
+        const a = leerReloj('su-acost'), l = leerReloj('su-lev');
         try { localStorage.setItem('gym_ult_acost', a); localStorage.setItem('gym_ult_lev', l); } catch (e) {}
         DB.guardarSueno(state.usuarioId, { fecha: DB.todayISO(), acostarse: a, levantarse: l, calidad: cal });
         toast('Sueño guardado ✓'); render();
@@ -1424,8 +1831,14 @@
       $('#cr-nueva').addEventListener('click', () => formCarrera());
       $$('.cr-item').forEach(b => b.addEventListener('click', () => formCarrera(b.dataset.id)));
     }
+    if (state.tab === 'fotos') {
+      $('#ft-nueva').addEventListener('click', sacarFoto);
+      $$('[data-pose]').forEach(b => b.addEventListener('click', () => { state.fotoPose = b.dataset.pose; render(); }));
+      $$('.ft-item').forEach(b => b.addEventListener('click', () => verFoto(b.dataset.foto)));
+    }
     if (state.tab === 'mas') {
       $('#mas-perfil').addEventListener('click', formPerfilFisico);
+      $('#mas-pin').addEventListener('click', formPin);
       $('#mas-cambiar').addEventListener('click', renderSelectorUsuario);
       $('#mas-sync').addEventListener('click', async () => {
         toast('Sincronizando…');

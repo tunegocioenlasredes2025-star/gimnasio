@@ -11,7 +11,7 @@
 const { put, get } = require('@vercel/blob');
 
 const PATH = (process.env.GYM_PREFIX || 'gym/') + 'datos.json';
-const TABLAS = ['usuarios', 'sesiones', 'comidas', 'sueno', 'carreras', 'agua'];
+const TABLAS = ['usuarios', 'sesiones', 'comidas', 'sueno', 'carreras', 'agua', 'fotos'];
 
 function vacio() { const d = { docs: {}, tomb: {} }; TABLAS.forEach(t => { d.docs[t] = []; d.tomb[t] = {}; }); return d; }
 
