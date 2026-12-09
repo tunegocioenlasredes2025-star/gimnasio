@@ -1,5 +1,6 @@
 /* ============================================================
-   ATLETAS · App (router + vistas)
+   GYM Verano · App (router + vistas)
+   Pilares: entrenamiento (gym + correr) · comidas · sueño
    ============================================================ */
 (function () {
   'use strict';
@@ -23,6 +24,12 @@
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     arrowU: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg>',
     arrowD: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 12l6 6 6-6"/></svg>',
+    run: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"/><path d="M7 21l3-6 3 2v4M6 12l3-4 4 1 3 4 3 1M10 15l-2-1"/></svg>',
+    food: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 21V3c-2 0-3.5 2.5-3.5 6s1.5 4 3.5 4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>',
+    dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>',
+    drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg>',
+    swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
     dup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg>',
   };
 
@@ -42,7 +49,10 @@
     editandoId: null,
     rutinaEditId: null, // rutina abierta en el editor
     periodo: 30,
+    fechaComidas: null,  // día que se mira en Comidas
+    filtroAl: 'todos',   // filtro del buscador de alimentos
   };
+  const SUBTABS_MAS = ['mas', 'rutinas', 'correr', 'analisis', 'historial', 'objetivos'];
 
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -52,7 +62,8 @@
   /* ============================================================ ARRANQUE ============================================================ */
   async function start() {
     await DB.init();
-    DB.onRemoteChange = () => { if (state.usuarioId) render(); };
+    DB.onRemoteChange = () => { if (state.usuarioId && puedeRefrescar()) render(); };
+    DB.onSyncState = actualizarBadgeNube;
     const last = localStorage.getItem('atletas_last_user');
     if (last && DB.getUsuario(last)) { state.usuarioId = last; render(); }
     else renderSelectorUsuario();
@@ -60,8 +71,17 @@
   }
   function actualizarBadgeNube() {
     const b = $('#cloud-badge'); if (!b) return;
-    if (DB.cloudEnabled) { b.textContent = 'Nube'; b.className = 'cloud-badge on'; }
-    else { b.textContent = 'Local'; b.className = 'cloud-badge off'; }
+    const e = DB.syncEstado;
+    const map = { nube: ['Guardado', 'on'], guardando: ['Guardando…', 'saving'], offline: ['Sin conexión', 'off'], local: ['Local', 'off'] };
+    const [txt, cls] = map[e] || map.local;
+    b.textContent = txt; b.className = 'cloud-badge ' + cls;
+  }
+  // No re-dibujar si el usuario está cargando algo (formulario o modal abierto)
+  function puedeRefrescar() {
+    if (state.borrador) return false;
+    if (!$('#modal').classList.contains('hidden')) return false;
+    const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return false;
+    return true;
   }
 
   /* ============================================================ SELECTOR DE USUARIO ============================================================ */
@@ -74,9 +94,9 @@
     cont.innerHTML = `
       <div class="selector-inner">
         <div class="brand">
-          <div class="brand-logo">A</div>
-          <h1>ATLETAS</h1>
-          <p>Seguimiento de entrenamiento de alto rendimiento</p>
+          <div class="brand-logo">G</div>
+          <h1>GYM VERANO</h1>
+          <p>Entrenamiento · Comidas · Sueño</p>
         </div>
         <div class="user-grid">
           ${usuarios.map(u => `
@@ -86,7 +106,7 @@
             </button>`).join('')}
           <button class="user-card add" id="add-user">
             <span class="user-avatar">＋</span>
-            <span class="user-name">Nuevo atleta</span>
+            <span class="user-name">Nuevo</span>
           </button>
         </div>
       </div>`;
@@ -140,7 +160,7 @@
     const hist = (u.pesoHistorial || []).slice().reverse();
     abrirModal(`
       <div class="modal-head"><h3>Perfil físico</h3><button class="modal-x" data-close>×</button></div>
-      <p class="muted" style="margin-bottom:14px">${esc(u.nombre)} · los datos mejoran tus análisis de fuerza relativa</p>
+      <p class="muted" style="margin-bottom:14px">${esc(u.nombre)} · con esto se calculan tus metas y tu fuerza relativa. Pesate 1 vez por semana, en ayunas.</p>
       <div class="form-grid">
         <div class="meta-row">
           <label class="field"><span>Peso corporal (kg)</span><input id="pf-peso" type="number" inputmode="decimal" value="${u.pesoCorporal != null ? u.pesoCorporal : ''}" placeholder="78"/></label>
@@ -152,11 +172,13 @@
         </div>
       </div>
       <button class="btn-primary btn-block" id="pf-guardar">Guardar</button>
+      <button class="btn-ghost btn-block" id="pf-metas">Metas diarias (comida, agua, sueño)</button>
       ${hist.length ? `<div class="hist-peso">
         <div class="card-head" style="margin:6px 0 8px"><h3>Historial de peso</h3></div>
         ${hist.map(p => `<div class="hp-row"><span class="muted">${fechaCorta(p.fecha)}</span><b>${dec(p.peso)} kg</b></div>`).join('')}
       </div>` : ''}
     `);
+    $('#pf-metas').addEventListener('click', formMetas);
     $('#pf-guardar').addEventListener('click', () => {
       DB.actualizarPerfilFisico(state.usuarioId, {
         pesoCorporal: $('#pf-peso').value, alturaCm: $('#pf-altura').value,
@@ -174,7 +196,8 @@
     if (!u) { renderSelectorUsuario(); return; }
     $('#header-user').textContent = u.nombre;
     $('#header-avatar').textContent = u.nombre.slice(0, 1).toUpperCase();
-    $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    const navTab = SUBTABS_MAS.includes(state.tab) ? 'mas' : state.tab;
+    $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === navTab));
 
     const view = $('#view');
     if (state.tab === 'inicio') view.innerHTML = vistaInicio(u);
@@ -183,6 +206,10 @@
     else if (state.tab === 'analisis') view.innerHTML = vistaAnalisis();
     else if (state.tab === 'historial') view.innerHTML = vistaHistorial();
     else if (state.tab === 'objetivos') view.innerHTML = vistaObjetivos();
+    else if (state.tab === 'comidas') view.innerHTML = vistaComidas(u);
+    else if (state.tab === 'sueno') view.innerHTML = vistaSueno(u);
+    else if (state.tab === 'correr') view.innerHTML = vistaCorrer(u);
+    else if (state.tab === 'mas') view.innerHTML = vistaMas(u);
     view.scrollTop = 0; window.scrollTo(0, 0);
     bindVista();
   }
@@ -190,6 +217,7 @@
     state.tab = tab;
     if (tab !== 'entrenar') { state.borrador = null; state.editandoId = null; }
     if (tab !== 'rutinas') state.rutinaEditId = null;
+    if (tab !== 'comidas') state.fechaComidas = null;
     render();
   }
 
@@ -199,6 +227,69 @@
     if (r.repsMax > 0) return `<b>${r.repsMax} reps</b>`;
     return '<span class="muted">—</span>';
   }
+  function barraMeta(actual, meta, cls) {
+    const pct = meta ? Math.max(0, Math.min(100, actual / meta * 100)) : 0;
+    return `<div class="prog ${cls || ''}"><div class="prog-fill ${pct >= 100 ? 'full' : ''}" style="width:${Math.round(pct)}%"></div></div>`;
+  }
+  function ayerISO(f) { const d = new Date((f || DB.todayISO()) + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); }
+  function sumarDias(f, n) { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+
+  function cardHoyToca(u) {
+    const hoy = DB.todayISO();
+    const h = DB.hoyToca(u.id, hoy);
+    const hechoGym = DB.getSesiones(u.id).some(s => s.fecha === hoy);
+    const hechoRun = DB.getCarreras(u.id).some(c => c.fecha === hoy);
+    let ico = ICONS.dumbbell, titulo = 'Hoy toca', cuerpo = esc(h.texto), btn = '';
+    if (h.tipo === 'gym') {
+      cuerpo = `<strong>${esc(h.rutina ? h.rutina.nombre : 'Gym')}</strong><span class="muted">${esc(h.rutina ? h.rutina.sub || '' : '')}${h.descarga ? ' · descarga: mitad de series' : ''}</span>`;
+      btn = hechoGym ? `<span class="hecho">✔ Hecho</span>` : (h.rutina ? `<button class="btn-primary" id="hoy-empezar" data-rutina="${h.rutina.id}">Empezar</button>` : '');
+    } else if (h.tipo === 'correr') {
+      ico = ICONS.run;
+      cuerpo = `<strong>Correr${h.plan ? ' · ' + h.plan.min + "' corriendo" : ''}</strong><span class="muted">${esc(h.texto)} · temprano, antes de las 8:30</span>`;
+      btn = hechoRun ? `<span class="hecho">✔ Hecho</span>` : `<button class="btn-primary" id="hoy-correr">Cargar</button>`;
+    } else if (h.tipo === 'pruebas') {
+      cuerpo = `<strong>Día de pruebas</strong><span class="muted">${esc(h.texto)}</span>`;
+      btn = hechoGym ? `<span class="hecho">✔ Hecho</span>` : `<button class="btn-primary" id="hoy-libre">Cargar</button>`;
+    } else {
+      ico = ICONS.moon;
+      cuerpo = `<strong>Descanso</strong><span class="muted">${esc(h.texto)}</span>`;
+    }
+    return `<div class="card hoy-card"><span class="hoy-ico">${ico}</span><div class="hoy-body"><span class="hoy-lbl">${titulo} · ${fechaLinda(hoy)}</span>${cuerpo}</div>${btn}</div>`;
+  }
+
+  function cardPilares(u) {
+    const hoy = DB.todayISO();
+    const m = DB.metasDe(u);
+    const t = DB.totalesDia(u.id, hoy);
+    const su = DB.suenoDe(u.id, hoy);
+    const prom = DB.promedioSueno(u.id, 7);
+    const sem = DB.resumenSemana(u.id);
+    const carreras = DB.getCarreras(u.id).filter(c => c.fecha >= sumarDias(hoy, -((new Date().getDay() + 6) % 7)));
+    return `<div class="pilares">
+      <button class="pilar" data-goto="entrenar">
+        <span class="pilar-ico gym">${ICONS.dumbbell}</span>
+        <span class="pilar-lbl">Entreno</span>
+        <span class="pilar-val">${sem.entrenamientos}<small>/5</small></span>
+        <span class="pilar-sub">gym esta semana${carreras.length ? ' · corrió ✔' : ''}</span>
+        ${barraMeta(sem.entrenamientos, 5)}
+      </button>
+      <button class="pilar" data-goto="comidas">
+        <span class="pilar-ico food">${ICONS.food}</span>
+        <span class="pilar-lbl">Comidas</span>
+        <span class="pilar-val">${fmt(t.p)}<small>/${m.p} g prot</small></span>
+        <span class="pilar-sub">${fmt(t.kcal)} / ${fmt(m.kcal)} kcal hoy</span>
+        ${barraMeta(t.p, m.p, 'food')}
+      </button>
+      <button class="pilar" data-goto="sueno">
+        <span class="pilar-ico moon">${ICONS.moon}</span>
+        <span class="pilar-lbl">Sueño</span>
+        <span class="pilar-val">${su ? dec(su.horas) : '—'}<small> h anoche</small></span>
+        <span class="pilar-sub">${prom.n ? 'promedio 7 días: ' + dec(prom.prom) + ' h' : 'cargá cómo dormiste'}</span>
+        ${barraMeta(su ? su.horas : 0, m.sueno, 'moon')}
+      </button>
+    </div>`;
+  }
+
   function vistaInicio(u) {
     DB.evaluarObjetivos(u.id);
     const m = DB.metricas(u.id);
@@ -210,22 +301,22 @@
 
     return `
     <section class="view-section">
-      <div class="frase-card"><span class="frase-ico">${ICONS.quote}</span><p class="frase-txt">${esc(frase)}</p></div>
-      <div class="section-head"><h2>Hola, ${esc(u.nombre)}</h2><p class="muted">${m.totalSesiones} entrenamientos registrados</p></div>
+      <div class="section-head"><h2>Hola, ${esc(u.nombre)}</h2><p class="muted">${esc(frase)}</p></div>
 
-      ${faltaPerfil ? `<button class="aviso-perfil" id="aviso-perfil">Completá tu peso corporal y altura para análisis de fuerza relativa →</button>` : ''}
+      ${faltaPerfil ? `<button class="aviso-perfil" id="aviso-perfil">Completá tu peso y altura para calcular tus metas →</button>` : ''}
+
+      ${cardHoyToca(u)}
+      ${cardPilares(u)}
 
       <div class="card semana-card">
-        <div class="card-head"><h3>Esta semana</h3><span class="muted">lunes → hoy</span></div>
+        <div class="card-head"><h3>Esta semana en el gym</h3><span class="muted">lunes → hoy</span></div>
         <div class="semana-grid">
-          <div class="wk"><span class="wk-num">${sem.entrenamientos}</span><span class="wk-lbl">Entrenamientos</span></div>
-          <div class="wk"><span class="wk-num">${sem.ejercicios}</span><span class="wk-lbl">Ejercicios</span></div>
+          <div class="wk"><span class="wk-num">${sem.entrenamientos}</span><span class="wk-lbl">Entrenos</span></div>
+          <div class="wk"><span class="wk-num">${sem.series}</span><span class="wk-lbl">Series</span></div>
           <div class="wk"><span class="wk-num">${fmt(sem.volumen)}</span><span class="wk-lbl">Kg movidos</span></div>
           <div class="wk ${sem.prs ? 'pr' : ''}"><span class="wk-num">${sem.prs}</span><span class="wk-lbl">Récords</span></div>
         </div>
       </div>
-
-      <button class="btn-primary btn-block big" id="cta-entrenar">＋ Registrar entrenamiento</button>
 
       ${widgetObjetivos(u)}
 
@@ -244,6 +335,7 @@
             <div class="record-vals">${recordValor(r)}</div>
           </div>`).join('')}</div>` : `<p class="empty">Todavía no hay récords. ¡Registrá tu primer entrenamiento!</p>`}
       </div>
+      <p class="muted m-total">${m.totalSesiones} entrenamientos registrados en total</p>
     </section>`;
   }
 
@@ -260,16 +352,23 @@
         <div class="sp-body"><strong>${esc(r.nombre)}</strong><span class="muted">${esc(r.sub || '')}${r.sub ? ' · ' : ''}${(r.ejercicios || []).length} ejercicios</span></div>
         <span class="sp-arrow">›</span>
       </button>`).join('');
+    const u = DB.getUsuario(state.usuarioId);
     return `
     <section class="view-section">
-      <div class="section-head"><h2>Nuevo entrenamiento</h2><p class="muted">Elegí una de tus rutinas</p></div>
-      ${rutinas.length ? `<div class="session-list">${cards}</div>` : `<p class="empty">No tenés rutinas. Creá una en la pestaña Rutinas.</p>`}
+      <div class="section-head"><h2>Entrenar</h2><p class="muted">Elegí la rutina o cargá una salida a correr</p></div>
+      ${cardHoyToca(u)}
+      ${rutinas.length ? `<div class="session-list">${cards}</div>` : `<p class="empty">No tenés rutinas. Creá una en Más → Rutinas.</p>`}
+      <button class="session-pick ghost" id="pick-correr">
+        <div class="sp-badge run">${ICONS.run}</div>
+        <div class="sp-body"><strong>Salida a correr</strong><span class="muted">Minutos, km y cómo te sentiste</span></div>
+        <span class="sp-arrow">›</span>
+      </button>
       <button class="session-pick ghost" data-rutina="libre">
         <div class="sp-badge alt">＋</div>
         <div class="sp-body"><strong>Entrenamiento libre</strong><span class="muted">Armá una sesión suelta</span></div>
         <span class="sp-arrow">›</span>
       </button>
-      <button class="btn-ghost btn-block" id="ir-rutinas" style="margin-top:6px">Gestionar mis rutinas</button>
+      <button class="btn-ghost btn-block" id="ir-rutinas" style="margin-top:6px">Editar mis rutinas</button>
     </section>`;
   }
 
@@ -344,11 +443,14 @@
         <div class="ej-title">
           <strong>${esc(ej.nombre)}</strong>
           ${ej.principal ? '<span class="tag principal">Principal</span>' : ''}
-          ${rango && tipo !== 'velocidad' ? `<span class="tag rango" title="${esc(rango.label)}">${rango.min}–${rango.max} reps</span>` : ''}
-          <span class="tag tipo tipo-${tipo}">${esc(DB.TIPOS[tipo].label)}</span>
+          ${!ej.repsObjetivo && rango && tipo !== 'velocidad' ? `<span class="tag rango" title="${esc(rango.label)}">${rango.min}–${rango.max} reps</span>` : ''}
         </div>
-        <button class="ej-del" data-ej="${idx}" title="Quitar ejercicio">${ICONS.trash}</button>
+        <div class="ej-btns">
+          <button class="ej-swap" data-ej="${idx}" title="Cambiar por otro ejercicio">${ICONS.swap}</button>
+          <button class="ej-del" data-ej="${idx}" title="Quitar ejercicio">${ICONS.trash}</button>
+        </div>
       </div>
+      ${ej.repsObjetivo ? `<div class="ej-obj">Objetivo: <b>${ej.series.length}×${esc(ej.repsObjetivo)}</b>${ej.rirObjetivo ? ` · RIR ${esc(ej.rirObjetivo)}` : ''}</div>` : ''}
       ${ultima ? `<div class="ej-last"><span>Última vez: ${ultimaTxt || '—'}</span><button class="ej-repetir" data-ej="${idx}" type="button">${ICONS.copy} Repetir</button></div>` : ''}
       <div class="ej-delta ${mejora ? 'show' : ''}" data-delta="${idx}">${mejora || ''}</div>
       ${prog ? `<div class="ej-hint ${prog.tipo === 'subir' ? 'up' : ''}"><span class="hint-ico">${prog.tipo === 'subir' ? ICONS.up : ICONS.info}</span>${esc(prog.texto)}</div>` : ''}
@@ -364,6 +466,8 @@
     } else {
       const b = DB.sesionDesdeRutina(state.usuarioId, rutinaId);
       if (!b) { toast('No se encontró la rutina'); return; }
+      const h = DB.hoyToca(state.usuarioId);
+      if (h.descarga) { b.ejercicios.forEach(ej => { ej.series = ej.series.slice(0, Math.max(1, Math.ceil(ej.series.length / 2))); }); toast('Semana de descarga: mitad de series'); }
       b.ejercicios.forEach(ej => {
         const u = DB.ultimaCarga(state.usuarioId, ej.ejercicioId);
         if (u) ej.series.forEach((se, i) => {
@@ -404,6 +508,7 @@
       <div class="section-head"><h2>Mis rutinas</h2><p class="muted">Personalizá tus sesiones — solo afecta a ${esc(DB.getUsuario(state.usuarioId).nombre)}</p></div>
       ${cards || `<p class="empty">Todavía no tenés rutinas.</p>`}
       <button class="btn-primary btn-block big" id="nueva-rutina">＋ Nueva rutina</button>
+      <button class="btn-ghost btn-block" id="recargar-plan">Volver a cargar las rutinas del Plan Verano</button>
     </section>`;
   }
 
@@ -420,8 +525,8 @@
             <strong>${esc(e.nombre)}</strong>
             <div class="re-tags">
               <span class="tag tipo tipo-${tipo}">${esc(DB.TIPOS[tipo].label)}</span>
-              ${rango ? `<span class="tag rango">${rango.min}–${rango.max} reps</span>` : ''}
-              <span class="tag rango">${num(e.seriesObjetivo) || 3} series</span>
+              <span class="tag rango">${num(e.seriesObjetivo) || 3} × ${esc(e.repsObjetivo || (rango ? rango.min + '–' + rango.max : '—'))}</span>
+              ${e.rirObjetivo ? `<span class="tag rango">RIR ${esc(e.rirObjetivo)}</span>` : ''}
             </div>
           </div>
           <div class="re-move">
@@ -458,8 +563,12 @@
         <label class="field block"><span>Nombre</span><input id="ee-nombre" value="${esc(e.nombre)}"/></label>
         <label class="field block"><span>Tipo</span><select id="ee-tipo">${tipoOpts}</select></label>
         <div class="meta-row">
-          <label class="field"><span>Reps objetivo</span><select id="ee-rango">${rangoOpts}</select></label>
-          <label class="field"><span>Series objetivo</span><input id="ee-series" type="number" inputmode="numeric" value="${num(e.seriesObjetivo) || 3}"/></label>
+          <label class="field"><span>Series</span><input id="ee-series" type="number" inputmode="numeric" value="${num(e.seriesObjetivo) || 3}"/></label>
+          <label class="field"><span>Reps (ej: 8-12)</span><input id="ee-reps" value="${esc(e.repsObjetivo || '')}" placeholder="8-12"/></label>
+        </div>
+        <div class="meta-row">
+          <label class="field"><span>RIR objetivo</span><input id="ee-rir" value="${esc(e.rirObjetivo || '')}" placeholder="2"/></label>
+          <label class="field"><span>Rango (para progresar)</span><select id="ee-rango">${rangoOpts}</select></label>
         </div>
       </div>
       <button class="btn-primary btn-block" id="ee-guardar">Guardar</button>
@@ -470,6 +579,7 @@
         tipo: $('#ee-tipo').value,
         rango: $('#ee-rango').value || null,
         seriesObjetivo: Math.max(1, num($('#ee-series').value) || 3),
+        repsObjetivo: $('#ee-reps').value.trim(), rirObjetivo: $('#ee-rir').value.trim(),
       });
       cerrarModal(); render();
     });
@@ -787,7 +897,10 @@
     $$('.period-btn').forEach(b => b.addEventListener('click', () => { state.periodo = parseInt(b.dataset.periodo, 10); render(); }));
 
     // HISTORIAL
-    $$('.hist-card').forEach(b => b.addEventListener('click', () => detalleSesion(b.dataset.id)));
+    $$('.hist-card:not(.cr-item)').forEach(b => b.addEventListener('click', () => detalleSesion(b.dataset.id)));
+
+    // PILARES (comidas, sueño, correr, más)
+    bindPilares();
   }
 
   function bindRutinas() {
@@ -806,6 +919,9 @@
       });
       return;
     }
+    $('#recargar-plan').addEventListener('click', () => {
+      if (confirm('¿Agregar las rutinas del Plan Verano que te falten? (Las tuyas no se borran)')) { DB.cargarPlanVerano(state.usuarioId, false); toast('Rutinas del plan cargadas'); render(); }
+    });
     $('#nueva-rutina').addEventListener('click', () => {
       const r = DB.crearRutina(state.usuarioId, { nombre: 'Nueva sesión' });
       if (r) { state.rutinaEditId = r.id; render(); }
@@ -850,7 +966,16 @@
         state.borrador.ejercicios[ej].series.splice(se, 1);
         if (!state.borrador.ejercicios[ej].series.length) state.borrador.ejercicios[ej].series.push(DB.nuevaSerie());
         rerenderEjercicios();
-      } else if (t.classList.contains('ej-del')) { state.borrador.ejercicios.splice(+t.dataset.ej, 1); rerenderEjercicios(); }
+      } else if (t.closest('.ej-del')) { state.borrador.ejercicios.splice(+t.closest('.ej-del').dataset.ej, 1); rerenderEjercicios(); }
+      else if (t.closest('.ej-swap')) {
+        const i = +t.closest('.ej-swap').dataset.ej, viejo = state.borrador.ejercicios[i];
+        abrirSelectorEjercicio((ejDef) => {
+          const nuevo = DB.nuevoEjercicioSesion(ejDef.id, state.usuarioId);
+          nuevo.series = viejo.series.map(() => DB.nuevaSerie());
+          nuevo.repsObjetivo = viejo.repsObjetivo; nuevo.rirObjetivo = viejo.rirObjetivo;
+          state.borrador.ejercicios[i] = nuevo; rerenderEjercicios(); toast('Ejercicio cambiado (solo hoy)');
+        });
+      }
       else if (repetir) repetirUltima(+repetir.dataset.ej);
     });
     $('#agregar-ejercicio').addEventListener('click', () => {
@@ -927,6 +1052,389 @@
     if (e) onPick(e);
   }
 
+  /* ============================================================ VISTA · COMIDAS ============================================================ */
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function macroFila(lbl, actual, meta, unidad, cls) {
+    return `<div class="macro-row"><div class="macro-top"><span>${lbl}</span><span><b>${fmt(actual)}</b> / ${fmt(meta)} ${unidad}</span></div>${barraMeta(actual, meta, cls)}</div>`;
+  }
+  function vistaComidas(u) {
+    const fecha = state.fechaComidas || DB.todayISO();
+    const m = DB.metasDe(u);
+    const t = DB.totalesDia(u.id, fecha);
+    const agua = DB.aguaDe(u.id, fecha);
+    const items = DB.getComidas(u.id, fecha);
+    const esHoy = fecha === DB.todayISO();
+    const grupos = DB.MOMENTOS.map(mo => {
+      const its = items.filter(x => x.momento === mo);
+      if (!its.length) return '';
+      const kc = its.reduce((a, x) => a + num(x.kcal), 0), pr = its.reduce((a, x) => a + num(x.p), 0);
+      return `<div class="card comida-grupo">
+        <div class="card-head"><h3>${mo}</h3><span class="muted">${fmt(kc)} kcal · ${dec(pr)} g prot</span></div>
+        ${its.map(x => `<button class="comida-item" data-id="${x.id}">
+          <div class="ci-main"><strong>${esc(x.nombre)}</strong><span class="muted">${x.marca ? esc(x.marca) + ' · ' : ''}${fmt(x.gramos)} g</span></div>
+          <div class="ci-macros"><b>${fmt(x.kcal)} kcal</b><span>P ${dec(x.p)} · C ${dec(x.c)} · G ${dec(x.g)}</span></div>
+        </button>`).join('')}
+      </div>`;
+    }).join('');
+    return `
+    <section class="view-section">
+      <div class="section-head row"><h2>Comidas</h2>
+        <div class="date-nav"><button class="ic-btn" id="cm-prev" aria-label="Día anterior">‹</button><span>${esHoy ? 'Hoy' : fechaLinda(fecha)}</span><button class="ic-btn" id="cm-next" aria-label="Día siguiente" ${esHoy ? 'disabled' : ''}>›</button></div>
+      </div>
+      <div class="card macros-card">
+        <div class="kcal-big"><span class="kcal-num">${fmt(t.kcal)}</span><span class="muted">de ${fmt(m.kcal)} kcal</span></div>
+        ${barraMeta(t.kcal, m.kcal, 'kcal')}
+        <div class="macros-grid">
+          ${macroFila('Proteína', t.p, m.p, 'g', 'p')}
+          ${macroFila('Carbohidratos', t.c, m.c, 'g', 'c')}
+          ${macroFila('Grasas', t.g, m.g, 'g', 'g')}
+        </div>
+        <p class="muted small">Fibra: ${dec(t.fibra)} g · Metas para ganar músculo (se cambian en Más → Perfil y metas)</p>
+      </div>
+      <div class="card agua-card">
+        <span class="pilar-ico drop">${ICONS.drop}</span>
+        <div class="agua-body"><div><strong>${dec(agua / 1000)} L</strong><span class="muted"> de ${dec(m.agua / 1000)} L de agua</span></div>${barraMeta(agua, m.agua, 'agua')}</div>
+        <div class="agua-btns"><button class="btn-ghost btn-sm" data-agua="-250" aria-label="Sacar un vaso">−</button><button class="btn-ghost btn-sm" data-agua="250">+ vaso</button><button class="btn-ghost btn-sm" data-agua="500">+ ½ L</button></div>
+      </div>
+      <button class="btn-primary btn-block big" id="cm-agregar">＋ Agregar comida</button>
+      ${grupos || `<p class="empty">Todavía no cargaste comidas ${esHoy ? 'hoy' : 'este día'}.</p>`}
+    </section>`;
+  }
+
+  function etiquetaTienda(a) {
+    if (a.custom) return '<span class="tag tienda propio">Mío</span>';
+    const t = a.tienda || '';
+    let h = '';
+    if (/Día/.test(t)) h += '<span class="tag tienda dia">Día</span>';
+    if (/Carrefour/.test(t)) h += '<span class="tag tienda carrefour">Carrefour</span>';
+    if (t === 'Genérico') h += '<span class="tag tienda gen">Común</span>';
+    return h || '<span class="tag tienda super">Súper</span>';
+  }
+  function filaAlimento(a, gramosSug) {
+    return `<button class="al-row" data-id="${esc(a.id)}" ${gramosSug ? `data-g="${gramosSug}"` : ''}>
+      <div class="al-main"><strong>${esc(a.nombre)}</strong><span class="muted">${a.marca ? esc(a.marca) + ' · ' : ''}${fmt(a.kcal)} kcal · P ${dec(a.p)} · C ${dec(a.c)} · G ${dec(a.g)} <small>/100 g</small></span></div>
+      <div class="al-tags">${etiquetaTienda(a)}</div>
+    </button>`;
+  }
+  function abrirBuscadorAlimentos(momentoDefault) {
+    const u = DB.getUsuario(state.usuarioId);
+    const todos = DB.getAlimentos(u.id);
+    const recientes = DB.alimentosRecientes(u.id, 8);
+    const filtros = [['todos', 'Todos'], ['Genérico', 'Comunes'], ['Día', 'Día'], ['Carrefour', 'Carrefour'], ['super', 'Marcas'], ['mios', 'Míos']];
+    abrirModal(`
+      <div class="modal-head"><h3>Agregar comida</h3><button class="modal-x" data-close>×</button></div>
+      <input id="al-buscar" class="input-search" type="search" placeholder="Buscar: pollo, arroz, yogur, Serenísima…" autocomplete="off"/>
+      <div class="chips" id="al-chips">${filtros.map(([k, l]) => `<button class="chip ${state.filtroAl === k ? 'active' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+      <div class="pick-list al-list" id="al-lista"></div>
+      <button class="btn-ghost btn-block" id="al-nuevo">＋ Cargar uno que no está (con la etiqueta)</button>
+      <p class="muted small fuente">Valores cada 100 g. Productos de Día, Carrefour y marcas: Open Food Facts (datos de las etiquetas). Comunes: tablas USDA y argentinas, aproximados.</p>
+    `);
+    const lista = $('#al-lista');
+    const pinta = () => {
+      const q = norm($('#al-buscar').value.trim());
+      const f = state.filtroAl;
+      let arr = todos.filter(a => {
+        if (f === 'mios') return a.custom;
+        if (f === 'Genérico') return a.tienda === 'Genérico';
+        if (f === 'Día') return /Día/.test(a.tienda || '');
+        if (f === 'Carrefour') return /Carrefour/.test(a.tienda || '');
+        if (f === 'super') return !a.custom && a.tienda !== 'Genérico';
+        return true;
+      });
+      if (q) {
+        const palabras = q.split(/\s+/);
+        arr = arr.filter(a => { const h = a._n || (a._n = norm(a.nombre + ' ' + (a.marca || '') + ' ' + (a.cat || ''))); return palabras.every(p => h.includes(p)); });
+        // primero los que empiezan con lo buscado
+        arr.sort((x, y) => (norm(y.nombre).startsWith(palabras[0]) ? 1 : 0) - (norm(x.nombre).startsWith(palabras[0]) ? 1 : 0));
+      }
+      let html = '';
+      if (!q && f === 'todos' && recientes.length) {
+        html += `<div class="pick-cat">Lo último que comiste</div>` + recientes.map(x => {
+          const a = todos.find(y => y.id === x.alimentoId);
+          return a ? filaAlimento(a, x.gramos) : '';
+        }).join('');
+        html += `<div class="pick-cat">Todos</div>`;
+      }
+      html += arr.slice(0, 80).map(a => filaAlimento(a)).join('');
+      if (!arr.length) html += `<p class="empty">No está. Probá con otra palabra o cargalo con la etiqueta.</p>`;
+      else if (arr.length > 80) html += `<p class="muted small center">Mostrando 80 de ${arr.length}. Escribí más para achicar.</p>`;
+      lista.innerHTML = html;
+    };
+    $('#al-buscar').addEventListener('input', pinta);
+    $$('#al-chips .chip').forEach(b => b.addEventListener('click', () => { state.filtroAl = b.dataset.f; $$('#al-chips .chip').forEach(x => x.classList.toggle('active', x === b)); pinta(); }));
+    lista.addEventListener('click', (e) => {
+      const b = e.target.closest('.al-row'); if (!b) return;
+      const a = todos.find(x => x.id === b.dataset.id); if (a) abrirCantidad(a, momentoDefault, b.dataset.g ? num(b.dataset.g) : null);
+    });
+    $('#al-nuevo').addEventListener('click', () => formAlimentoNuevo(momentoDefault));
+    pinta();
+  }
+
+  function momentoSegunHora() {
+    const h = new Date().getHours();
+    if (h < 11) return 'Desayuno'; if (h < 15) return 'Almuerzo'; if (h < 19) return 'Merienda'; return 'Cena';
+  }
+  function abrirCantidad(a, momentoDefault, gramosSug, comidaExistente) {
+    const porcion = num(a.porcion) || 100;
+    const gramos = comidaExistente ? num(comidaExistente.gramos) : (gramosSug || porcion);
+    const momento = comidaExistente ? comidaExistente.momento : (momentoDefault || momentoSegunHora());
+    abrirModal(`
+      <div class="modal-head"><div><h3>${esc(a.nombre)}</h3><span class="muted">${a.marca ? esc(a.marca) + ' ' : ''}${etiquetaTienda(a)}</span></div><button class="modal-x" data-close>×</button></div>
+      <p class="muted small" style="margin-bottom:6px">Porción: ${esc(a.porcionTxt || porcion + ' g')} (${porcion} g)</p>
+      <div class="chips porciones">
+        ${[[0.5, '½ porción'], [1, '1 porción'], [1.5, '1½'], [2, '2 porciones']].map(([f, l]) => `<button class="chip" data-gr="${Math.round(porcion * f)}">${l} <small>${Math.round(porcion * f)} g</small></button>`).join('')}
+      </div>
+      <div class="meta-row">
+        <label class="field"><span>Cantidad (g o ml)</span><input id="cq-g" type="number" inputmode="decimal" value="${gramos}"/></label>
+        <label class="field"><span>Comida</span><select id="cq-mom">${DB.MOMENTOS.map(mo => `<option ${mo === momento ? 'selected' : ''}>${mo}</option>`).join('')}</select></label>
+      </div>
+      <div class="cq-prev" id="cq-prev"></div>
+      <button class="btn-primary btn-block" id="cq-ok">${comidaExistente ? 'Guardar cambios' : 'Agregar'}</button>
+      ${comidaExistente ? `<button class="btn-danger btn-block" id="cq-del">Eliminar</button>` : ''}
+    `);
+    const prev = () => {
+      const m = DB.macrosDe(a, $('#cq-g').value);
+      $('#cq-prev').innerHTML = `<div><b>${fmt(m.kcal)}</b><span>kcal</span></div><div><b>${dec(m.p)}</b><span>proteína</span></div><div><b>${dec(m.c)}</b><span>carbos</span></div><div><b>${dec(m.g)}</b><span>grasas</span></div>`;
+    };
+    $('#cq-g').addEventListener('input', prev);
+    $$('.porciones .chip').forEach(b => b.addEventListener('click', () => { $('#cq-g').value = b.dataset.gr; prev(); }));
+    prev();
+    $('#cq-ok').addEventListener('click', () => {
+      const g = num($('#cq-g').value); if (!g) { toast('Poné la cantidad'); return; }
+      const fecha = state.fechaComidas || DB.todayISO();
+      if (comidaExistente) DB.editarComida(comidaExistente.id, Object.assign({ gramos: g, momento: $('#cq-mom').value }, DB.macrosDe(a, g)));
+      else DB.agregarComida(state.usuarioId, { alimento: a, gramos: g, momento: $('#cq-mom').value, fecha });
+      cerrarModal(); toast(comidaExistente ? 'Actualizado' : 'Agregado ✓'); render();
+    });
+    const del = $('#cq-del');
+    if (del) del.addEventListener('click', () => { DB.eliminarComida(comidaExistente.id); cerrarModal(); toast('Eliminado'); render(); });
+  }
+  function editarComidaItem(id) {
+    const x = DB.getComidas(state.usuarioId).find(c => c.id === id); if (!x) return;
+    const gr = num(x.gramos) || 100;
+    const a = DB.getAlimentos(state.usuarioId).find(y => y.id === x.alimentoId)
+      || { id: x.alimentoId, nombre: x.nombre, marca: x.marca, kcal: x.kcal / gr * 100, p: x.p / gr * 100, c: x.c / gr * 100, g: x.g / gr * 100, fibra: (x.fibra || 0) / gr * 100, porcion: gr };
+    abrirCantidad(a, x.momento, null, x);
+  }
+  function formAlimentoNuevo(momentoDefault) {
+    abrirModal(`
+      <div class="modal-head"><h3>Alimento nuevo</h3><button class="modal-x" data-close>×</button></div>
+      <p class="muted" style="margin-bottom:12px">Copiá la tabla nutricional de la etiqueta. Si dice los valores "por porción", poné cuántos gramos es esa porción.</p>
+      <div class="form-grid">
+        <label class="field block"><span>Nombre</span><input id="an-nombre" placeholder="Ej: Yogur bebible frutilla"/></label>
+        <div class="meta-row">
+          <label class="field"><span>Marca</span><input id="an-marca" placeholder="Ej: La Serenísima"/></label>
+          <label class="field"><span>Valores cada (g o ml)</span><input id="an-base" type="number" inputmode="decimal" value="100"/></label>
+        </div>
+        <div class="meta-row">
+          <label class="field"><span>Calorías (kcal)</span><input id="an-kcal" type="number" inputmode="decimal"/></label>
+          <label class="field"><span>Proteínas (g)</span><input id="an-p" type="number" inputmode="decimal"/></label>
+        </div>
+        <div class="meta-row">
+          <label class="field"><span>Carbohidratos (g)</span><input id="an-c" type="number" inputmode="decimal"/></label>
+          <label class="field"><span>Grasas totales (g)</span><input id="an-g" type="number" inputmode="decimal"/></label>
+        </div>
+        <label class="field block"><span>Porción que comés normalmente (g)</span><input id="an-porcion" type="number" inputmode="decimal" placeholder="Ej: 200"/></label>
+      </div>
+      <button class="btn-primary btn-block" id="an-ok">Guardar y usar</button>
+    `);
+    $('#an-ok').addEventListener('click', () => {
+      const base = num($('#an-base').value) || 100, f = 100 / base;
+      const a = DB.crearAlimentoCustom(state.usuarioId, {
+        nombre: $('#an-nombre').value, marca: $('#an-marca').value,
+        kcal: num($('#an-kcal').value) * f, p: num($('#an-p').value) * f, c: num($('#an-c').value) * f, g: num($('#an-g').value) * f,
+        porcion: num($('#an-porcion').value) || base,
+      });
+      if (!a) { toast('Poné un nombre'); return; }
+      abrirCantidad(a, momentoDefault);
+    });
+  }
+
+  /* ============================================================ VISTA · SUEÑO ============================================================ */
+  function lsGet(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
+  function vistaSueno(u) {
+    const hoy = DB.todayISO();
+    const m = DB.metasDe(u);
+    const reg = DB.suenoDe(u.id, hoy);
+    const prom7 = DB.promedioSueno(u.id, 7), prom30 = DB.promedioSueno(u.id, 30);
+    const hist = DB.getSueno(u.id).slice(0, 14);
+    const maxH = 11;
+    return `
+    <section class="view-section">
+      <div class="section-head"><h2>Sueño</h2><p class="muted">A tu edad: 8 a 10 horas. El músculo se arma durmiendo.</p></div>
+      <div class="card">
+        <div class="card-head"><h3>¿Cómo dormiste anoche?</h3><span class="muted">${fechaCorta(hoy)}</span></div>
+        <div class="meta-row">
+          <label class="field"><span>Me acosté</span><input type="time" id="su-acost" value="${reg ? esc(reg.acostarse) : esc(lsGet('gym_ult_acost', '23:00'))}"/></label>
+          <label class="field"><span>Me levanté</span><input type="time" id="su-lev" value="${reg ? esc(reg.levantarse) : esc(lsGet('gym_ult_lev', '07:00'))}"/></label>
+        </div>
+        <div class="su-horas" id="su-horas"></div>
+        <div class="field block"><span>¿Qué tal dormiste?</span>
+          <div class="chips calidad" id="su-cal">${[1, 2, 3, 4, 5].map(n => `<button class="chip ${reg && reg.calidad === n ? 'active' : ''}" data-c="${n}">${['Mal', 'Regular', 'Normal', 'Bien', 'Excelente'][n - 1]}</button>`).join('')}</div>
+        </div>
+        <button class="btn-primary btn-block" id="su-ok">${reg ? 'Actualizar' : 'Guardar'}</button>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Promedios</h3><span class="muted">meta ${m.sueno} h</span></div>
+        <div class="semana-grid two">
+          <div class="wk ${prom7.n && prom7.prom >= m.sueno ? 'pr' : ''}"><span class="wk-num">${prom7.n ? dec(prom7.prom) : '—'}</span><span class="wk-lbl">últimos 7 días</span></div>
+          <div class="wk"><span class="wk-num">${prom30.n ? dec(prom30.prom) : '—'}</span><span class="wk-lbl">últimos 30 días</span></div>
+        </div>
+      </div>
+      ${hist.length ? `<div class="card"><div class="card-head"><h3>Últimas noches</h3></div>
+        <div class="su-list">${hist.map(x => `<div class="su-row">
+          <span class="su-f">${fechaCorta(x.fecha)}</span>
+          <div class="su-bar"><div class="su-fill ${num(x.horas) >= m.sueno ? 'ok' : num(x.horas) >= 7 ? 'mid' : 'low'}" style="width:${Math.min(100, num(x.horas) / maxH * 100)}%"></div></div>
+          <b>${dec(x.horas)} h</b>
+          <button class="ic-btn su-del" data-id="${x.id}" title="Borrar" aria-label="Borrar">${ICONS.trash}</button>
+        </div>`).join('')}</div></div>` : ''}
+    </section>`;
+  }
+
+  /* ============================================================ VISTA · CORRER ============================================================ */
+  function vistaCorrer(u) {
+    const hoy = DB.todayISO();
+    const carreras = DB.getCarreras(u.id);
+    const prox = DB.PLAN_CORRER.find(p => p.fecha >= hoy);
+    const plan = DB.PLAN_CORRER.map((p, i) => {
+      const hecha = carreras.find(c => c.fecha >= sumarDias(p.fecha, -1) && c.fecha <= sumarDias(p.fecha, 1));
+      const pasada = p.fecha < hoy;
+      return `<div class="plan-row ${hecha ? 'done' : pasada ? 'miss' : ''} ${prox && prox.fecha === p.fecha ? 'next' : ''}">
+        <span class="plan-n">${i + 1}</span>
+        <div class="plan-body"><strong>Sáb ${fechaCorta(p.fecha)} · ${p.min}' corriendo</strong><span class="muted">${esc(p.txt)}</span></div>
+        <span class="plan-st">${hecha ? '✔' : pasada ? '—' : ''}</span>
+      </div>`;
+    }).join('');
+    const totalKm = carreras.reduce((a, c) => a + num(c.km), 0), totalMin = carreras.reduce((a, c) => a + num(c.minutos), 0);
+    return `
+    <section class="view-section">
+      <div class="section-head"><h2>Correr</h2><p class="muted">Sábados temprano · a ritmo de charla · cada salida como mucho 10% más larga que la más larga del mes</p></div>
+      <button class="btn-primary btn-block big" id="cr-nueva">＋ Cargar salida</button>
+      <div class="card"><div class="semana-grid three">
+        <div class="wk"><span class="wk-num">${carreras.length}</span><span class="wk-lbl">salidas</span></div>
+        <div class="wk"><span class="wk-num">${dec(totalKm)}</span><span class="wk-lbl">km</span></div>
+        <div class="wk"><span class="wk-num">${fmt(totalMin)}</span><span class="wk-lbl">minutos</span></div>
+      </div></div>
+      <div class="card"><div class="card-head"><h3>Plan de 12 semanas</h3><span class="muted">dic → feb</span></div><div class="plan-list">${plan}</div>
+        <p class="muted small">Si se pierde un sábado, se repite la semana anterior. Dolor en un hueso, en la rodilla o que te haga cojear: cortar y caminar.</p></div>
+      ${carreras.length ? `<div class="card"><div class="card-head"><h3>Tus salidas</h3></div>${carreras.map(c => `
+        <button class="hist-card cr-item" data-id="${c.id}">
+          <div class="hist-date"><span class="hd-day">${new Date(c.fecha + 'T00:00:00').getDate()}</span><span class="hd-dow">${MESES[new Date(c.fecha + 'T00:00:00').getMonth()]}</span></div>
+          <div class="hist-body"><strong>${fmt(c.minutos)} min${c.km ? ' · ' + dec(c.km) + ' km' : ''}</strong><span class="muted">${c.km && c.minutos ? ritmo(c.minutos, c.km) + ' por km · ' : ''}${c.seguido ? 'sin parar' : 'con pausas'}${c.sensacion ? ' · cansancio ' + c.sensacion + '/10' : ''}</span></div>
+          <span class="sp-arrow">›</span>
+        </button>`).join('')}</div>` : ''}
+    </section>`;
+  }
+  function ritmo(min, km) { const s = Math.round(min * 60 / km); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function formCarrera(id) {
+    const c = id ? DB.getCarreras(state.usuarioId).find(x => x.id === id) : null;
+    const hoy = DB.todayISO();
+    const plan = DB.PLAN_CORRER.find(p => p.fecha === hoy);
+    abrirModal(`
+      <div class="modal-head"><h3>${c ? 'Editar salida' : 'Salida a correr'}</h3><button class="modal-x" data-close>×</button></div>
+      ${plan && !c ? `<p class="aviso-plan">Hoy el plan dice: <b>${esc(plan.txt)}</b></p>` : ''}
+      <div class="form-grid">
+        <div class="meta-row">
+          <label class="field"><span>Fecha</span><input type="date" id="cr-fecha" value="${c ? c.fecha : hoy}"/></label>
+          <label class="field"><span>Minutos corriendo</span><input type="number" inputmode="numeric" id="cr-min" value="${c ? c.minutos : (plan ? plan.min : '')}"/></label>
+        </div>
+        <div class="meta-row">
+          <label class="field"><span>Km (si sabés)</span><input type="number" inputmode="decimal" id="cr-km" value="${c && c.km ? c.km : ''}" placeholder="—"/></label>
+          <label class="field"><span>Cansancio (1 a 10)</span><input type="number" inputmode="numeric" id="cr-sen" min="1" max="10" value="${c && c.sensacion ? c.sensacion : ''}" placeholder="5"/></label>
+        </div>
+        <label class="check-row"><input type="checkbox" id="cr-seg" ${c && c.seguido ? 'checked' : ''}/> <span>Corrí todo sin parar</span></label>
+        <label class="field block"><span>Notas (dolores, calor, cómo te sentiste)</span><textarea id="cr-notas" rows="2">${c ? esc(c.notas) : ''}</textarea></label>
+      </div>
+      <button class="btn-primary btn-block" id="cr-ok">Guardar</button>
+      ${c ? `<button class="btn-danger btn-block" id="cr-del">Eliminar</button>` : ''}
+    `);
+    $('#cr-ok').addEventListener('click', () => {
+      if (!num($('#cr-min').value)) { toast('Poné los minutos'); return; }
+      DB.guardarCarrera(state.usuarioId, { id: c && c.id, fecha: $('#cr-fecha').value, minutos: $('#cr-min').value, km: $('#cr-km').value, sensacion: $('#cr-sen').value, seguido: $('#cr-seg').checked, notas: $('#cr-notas').value.trim() });
+      cerrarModal(); toast('Salida guardada ✓'); render();
+    });
+    const del = $('#cr-del'); if (del) del.addEventListener('click', () => { if (confirm('¿Eliminar esta salida?')) { DB.eliminarCarrera(c.id); cerrarModal(); render(); } });
+  }
+
+  /* ============================================================ VISTA · MÁS ============================================================ */
+  function vistaMas(u) {
+    const items = [
+      ['rutinas', ICONS.dumbbell, 'Rutinas', 'Plan Verano: Pierna A, Push, Pull, Pierna B, Torso'],
+      ['correr', ICONS.run, 'Correr', 'Plan de 12 sábados y tus salidas'],
+      ['analisis', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M7 14l3.5-4 3 2.5L21 7"/></svg>', 'Progreso', 'Fuerza relativa y evolución'],
+      ['historial', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>', 'Historial', 'Todos tus entrenamientos'],
+      ['objetivos', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>', 'Objetivos', 'Metas para fin de febrero'],
+    ];
+    return `
+    <section class="view-section">
+      <div class="section-head"><h2>Más</h2><p class="muted">${esc(u.nombre)}</p></div>
+      <div class="session-list">
+        ${items.map(([tab, ico, t, sub]) => `<button class="session-pick" data-goto="${tab}"><div class="sp-badge ico">${ico}</div><div class="sp-body"><strong>${t}</strong><span class="muted">${sub}</span></div><span class="sp-arrow">›</span></button>`).join('')}
+        <button class="session-pick" id="mas-perfil"><div class="sp-badge ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6"/></svg></div><div class="sp-body"><strong>Perfil y metas</strong><span class="muted">Peso, altura y metas de comida y sueño</span></div><span class="sp-arrow">›</span></button>
+      </div>
+      <button class="btn-ghost btn-block" id="mas-sync">Sincronizar ahora</button>
+      <button class="btn-ghost btn-block" id="mas-cambiar">Cambiar de atleta</button>
+    </section>`;
+  }
+
+  function formMetas() {
+    const u = DB.getUsuario(state.usuarioId); const m = DB.metasDe(u); const man = u.metasManual || {};
+    const campos = [['kcal', 'Calorías (kcal)'], ['p', 'Proteína (g)'], ['c', 'Carbohidratos (g)'], ['g', 'Grasas (g)'], ['agua', 'Agua (ml)'], ['sueno', 'Sueño (horas)']];
+    abrirModal(`
+      <div class="modal-head"><h3>Metas diarias</h3><button class="modal-x" data-close>×</button></div>
+      <p class="muted" style="margin-bottom:12px">Vacío = automático según tu peso (para ganar músculo: proteína 1,6 g por kilo y un poco más de calorías de las que gastás).</p>
+      <div class="form-grid metas-grid">
+        ${campos.map(([k, l]) => `<label class="field"><span>${l}</span><input type="number" inputmode="decimal" data-meta="${k}" value="${man[k] || ''}" placeholder="auto: ${m.auto[k]}"/></label>`).join('')}
+      </div>
+      <button class="btn-primary btn-block" id="mt-ok">Guardar metas</button>
+    `);
+    $('#mt-ok').addEventListener('click', () => {
+      const nuevo = {}; $$('[data-meta]').forEach(i => { if (num(i.value)) nuevo[i.dataset.meta] = num(i.value); });
+      DB.actualizarUsuario(state.usuarioId, { metasManual: nuevo }); cerrarModal(); toast('Metas guardadas'); render();
+    });
+  }
+
+  function bindPilares() {
+    const he = $('#hoy-empezar'); if (he) he.addEventListener('click', () => { state.tab = 'entrenar'; iniciarSesion(he.dataset.rutina); });
+    const hc = $('#hoy-correr'); if (hc) hc.addEventListener('click', () => formCarrera());
+    const hl = $('#hoy-libre'); if (hl) hl.addEventListener('click', () => { state.tab = 'entrenar'; iniciarSesion('libre'); });
+    const pc = $('#pick-correr'); if (pc) pc.addEventListener('click', () => formCarrera());
+    $$('[data-goto]').forEach(b => { if (b.dataset.goto !== 'objetivos') b.addEventListener('click', () => irA(b.dataset.goto)); });
+    if (state.tab === 'comidas') {
+      $('#cm-agregar').addEventListener('click', () => abrirBuscadorAlimentos());
+      $('#cm-prev').addEventListener('click', () => { state.fechaComidas = sumarDias(state.fechaComidas || DB.todayISO(), -1); render(); });
+      $('#cm-next').addEventListener('click', () => { const n = sumarDias(state.fechaComidas || DB.todayISO(), 1); state.fechaComidas = n >= DB.todayISO() ? null : n; render(); });
+      $$('[data-agua]').forEach(b => b.addEventListener('click', () => { DB.sumarAgua(state.usuarioId, state.fechaComidas || DB.todayISO(), num(b.dataset.agua)); render(); }));
+      $$('.comida-item').forEach(b => b.addEventListener('click', () => editarComidaItem(b.dataset.id)));
+    }
+    if (state.tab === 'sueno') {
+      let cal = (DB.suenoDe(state.usuarioId, DB.todayISO()) || {}).calidad || null;
+      const calc = () => { const h = DB.horasEntre($('#su-acost').value, $('#su-lev').value); $('#su-horas').innerHTML = `<b>${dec(h)} h</b> <span class="muted">${h >= 8 ? 'bien ahí' : h >= 7 ? 'casi: un poco más' : 'poco: tratá de acostarte antes'}</span>`; };
+      ['#su-acost', '#su-lev'].forEach(sel => $(sel).addEventListener('input', calc)); calc();
+      $$('#su-cal .chip').forEach(b => b.addEventListener('click', () => { cal = +b.dataset.c; $$('#su-cal .chip').forEach(x => x.classList.toggle('active', x === b)); }));
+      $('#su-ok').addEventListener('click', () => {
+        const a = $('#su-acost').value, l = $('#su-lev').value;
+        try { localStorage.setItem('gym_ult_acost', a); localStorage.setItem('gym_ult_lev', l); } catch (e) {}
+        DB.guardarSueno(state.usuarioId, { fecha: DB.todayISO(), acostarse: a, levantarse: l, calidad: cal });
+        toast('Sueño guardado ✓'); render();
+      });
+      $$('.su-del').forEach(b => b.addEventListener('click', () => { if (confirm('¿Borrar esta noche?')) { DB.eliminarSueno(b.dataset.id); render(); } }));
+    }
+    if (state.tab === 'correr') {
+      $('#cr-nueva').addEventListener('click', () => formCarrera());
+      $$('.cr-item').forEach(b => b.addEventListener('click', () => formCarrera(b.dataset.id)));
+    }
+    if (state.tab === 'mas') {
+      $('#mas-perfil').addEventListener('click', formPerfilFisico);
+      $('#mas-cambiar').addEventListener('click', renderSelectorUsuario);
+      $('#mas-sync').addEventListener('click', async () => {
+        toast('Sincronizando…');
+        try { await DB.syncAhora(); toast('Todo guardado en la nube ✓'); render(); } catch (e) { toast('Sin conexión: queda guardado en el celu'); }
+        actualizarBadgeNube();
+      });
+    }
+  }
+
   /* ============================================================ MODAL + TOAST ============================================================ */
   function abrirModal(html) { const m = $('#modal'); $('#modal-content').innerHTML = html; m.classList.remove('hidden'); m.addEventListener('click', onModalClick); }
   function onModalClick(e) { if (e.target.id === 'modal' || e.target.hasAttribute('data-close') || e.target.classList.contains('modal-x')) cerrarModal(); }
@@ -944,6 +1452,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     $$('.nav-btn').forEach(b => b.addEventListener('click', () => irA(b.dataset.tab)));
     $('#switch-user').addEventListener('click', renderSelectorUsuario);
+    $('#cloud-badge').addEventListener('click', async () => { try { await DB.syncAhora(); if (state.usuarioId && puedeRefrescar()) render(); } catch (e) {} actualizarBadgeNube(); });
     const pf = $('#perfil-fisico'); if (pf) pf.addEventListener('click', formPerfilFisico);
     start();
   });

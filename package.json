@@ -1,0 +1,9 @@
+{
+  "name": "gimnasio",
+  "private": true,
+  "version": "2.0.0",
+  "description": "GYM Verano: entrenamiento, comidas y sueño (estático + función /api/sync con Vercel Blob)",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}
