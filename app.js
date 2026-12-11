@@ -680,7 +680,8 @@
     const ultima = DB.ultimaCarga(state.usuarioId, ej.ejercicioId);
     const cols = `28px ${campos.map(() => '1fr').join(' ')} 30px`;
 
-    const cabecera = `<div class="serie-head" style="grid-template-columns:${cols}"><span class="serie-n">#</span>${campos.map(c => `<span>${CAMPO[c].lbl}</span>`).join('')}<span></span></div>`;
+    const xMano = DB.porMano(ej.ejercicioId, state.usuarioId);
+    const cabecera = `<div class="serie-head" style="grid-template-columns:${cols}"><span class="serie-n">#</span>${campos.map(c => `<span>${c === 'peso' && xMano ? 'Kg c/u' : CAMPO[c].lbl}</span>`).join('')}<span></span></div>`;
     const series = ej.series.map((se, si) => `
       <div class="serie-row" data-ej="${idx}" data-se="${si}" style="grid-template-columns:${cols}">
         <span class="serie-n">${si + 1}</span>
@@ -904,8 +905,8 @@
     return `<section class="view-section"><div class="section-head"><h2>Historial</h2><p class="muted">${sesiones.length} entrenamientos</p></div>${html}</section>`;
   }
 
-  function serieDetalleTxt(se, tipo) {
-    if (tipo === 'carga') return `<b>${esc(se.peso || 0)}kg</b> × ${esc(se.reps)}${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
+  function serieDetalleTxt(se, tipo, xMano) {
+    if (tipo === 'carga') return `<b>${esc(se.peso || 0)}kg${xMano ? ' c/u' : ''}</b> × ${esc(se.reps)}${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
     if (tipo === 'velocidad') return `<b>${esc(se.distancia || '?')} m</b>${se.tiempo ? ` en <i>${esc(se.tiempo)}s</i>` : ''}`;
     if (tipo === 'pliometria') return `<b>${esc(se.reps)} reps</b>${se.altura ? ` · ${esc(se.altura)}cm` : ''}${se.distancia ? ` · ${esc(se.distancia)}m` : ''}`;
     return `<b>${esc(se.reps)} reps</b>${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
@@ -916,7 +917,7 @@
       const tipo = ej.tipo || DB.tipoDe(ej.ejercicioId, state.usuarioId);
       const series = (ej.series || []).filter(se => DB.serieValida(se));
       if (!series.length) return '';
-      return `<div class="det-ej"><strong>${esc(ej.nombre)}</strong><div class="det-series">${series.map((se, i) => `<span class="det-serie">${i + 1}: ${serieDetalleTxt(se, tipo)}</span>`).join('')}</div>${ej.notas ? `<div class="det-notas">${esc(ej.notas)}</div>` : ''}</div>`;
+      return `<div class="det-ej"><strong>${esc(ej.nombre)}</strong><div class="det-series">${series.map((se, i) => `<span class="det-serie">${i + 1}: ${serieDetalleTxt(se, tipo, DB.porMano(ej.ejercicioId, s.usuarioId))}</span>`).join('')}</div>${ej.notas ? `<div class="det-notas">${esc(ej.notas)}</div>` : ''}</div>`;
     }).join('');
     const vol = DB.volumenSesion(s);
     abrirModal(`

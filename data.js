@@ -120,7 +120,7 @@
     { id: 'gemelos-sentado',      nombre: 'Gemelos sentado',        categoria: 'Pierna',    principal: false, tipo: 'carga',    rango: 'accesorio' },
     { id: 'press-inclinado-manc', nombre: 'Press inclinado mancuernas', categoria: 'Pecho', principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'press-banca-manc',     nombre: 'Press banca mancuernas', categoria: 'Pecho',     principal: false, tipo: 'carga',    rango: 'hipertrofia' },
-    { id: 'press-hombro-manc',    nombre: 'Press hombro mancuernas',categoria: 'Hombro',    principal: false, tipo: 'carga',    rango: 'hipertrofia' },
+    { id: 'press-hombro-manc',    nombre: 'Press militar mancuernas',categoria: 'Hombro',    principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'pajaro',               nombre: 'Pájaro (hombro de atrás)', categoria: 'Hombro',  principal: false, tipo: 'carga',    rango: 'accesorio' },
     { id: 'triceps-soga',         nombre: 'Tríceps polea soga',     categoria: 'Tríceps',   principal: false, tipo: 'carga',    rango: 'accesorio' },
     { id: 'jalon',                nombre: 'Jalón al pecho',         categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
@@ -128,6 +128,8 @@
     { id: 'remo-polea',           nombre: 'Remo sentado en polea',  categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'remo-mancuerna',       nombre: 'Remo con mancuerna',     categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'remo-pecho-apoyado',   nombre: 'Remo pecho apoyado',     categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
+    { id: 'press-inclinado-maq',  nombre: 'Press inclinado en máquina', categoria: 'Pecho', principal: false, tipo: 'carga',    rango: 'hipertrofia' },
+    { id: 'remo-hammer-uni',      nombre: 'Remo Hammer unilateral', categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'curl-inclinado',       nombre: 'Curl inclinado',         categoria: 'Bíceps',    principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'rueda-abdominal',      nombre: 'Rueda abdominal / crunch polea', categoria: 'Core', principal: false, tipo: 'corporal', rango: 'accesorio' },
     { id: 'estocadas-caminando',  nombre: 'Estocadas caminando',    categoria: 'Pierna',    principal: false, tipo: 'carga',    rango: 'hipertrofia' },
@@ -402,6 +404,10 @@
     const t = (e && e.tipo) || 'carga';
     return TIPOS[t] ? t : 'carga';
   }
+  // Ejercicios donde el peso se anota por mano / por lado (mancuernas, unilaterales)
+  const POR_MANO = new Set(['press-hombro-manc', 'elevaciones-laterales', 'press-inclinado-manc', 'press-banca-manc', 'remo-mancuerna',
+    'curl-inclinado', 'curl-martillo', 'curl-biceps-sentado', 'pajaro', 'remo-hammer-uni', 'sentadilla-bulgara', 'estocadas-caminando']);
+  function porMano(id, usuarioId) { const e = getEjercicio(id, usuarioId); return POR_MANO.has(id) || !!(e && e.porMano); }
   function camposTipo(idOrEj, usuarioId) { return TIPOS[tipoDe(idOrEj, usuarioId)].campos; }
   function rangoDe(idOrEj, usuarioId) {
     const e = typeof idOrEj === 'string' ? getEjercicio(idOrEj, usuarioId) : idOrEj;
@@ -1267,7 +1273,7 @@
   /* ---------- API pública ---------- */
   window.DB = {
     EJERCICIOS_BASE, SESIONES, DESTACADOS, TIPOS, RANGOS, GENEROS, NIVELES,
-    getEjerciciosBase, getEjerciciosDisponibles, getEjercicio, crearEjercicioCustom, tipoDe, camposTipo, rangoDe, esCorporal,
+    getEjerciciosBase, getEjerciciosDisponibles, getEjercicio, porMano, crearEjercicioCustom, tipoDe, camposTipo, rangoDe, esCorporal,
     fraseDelDia,
     getUsuarios, getUsuario, crearUsuario, actualizarUsuario, actualizarPerfilFisico, pesoCorporalEn,
     getRutinas, getRutina, crearRutina, actualizarRutina, eliminarRutina, duplicarRutina, reordenarRutinas,
