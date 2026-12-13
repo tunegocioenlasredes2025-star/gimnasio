@@ -1290,3 +1290,40 @@ body { background: var(--bg); background-attachment: scroll; letter-spacing: 0; 
 .nav-btn.active .nav-ico { transform: none; }
 .modal-content { border-radius: 14px 14px 0 0 !important; }
 .header-name { text-transform: uppercase; letter-spacing: .03em; font-size: 19px; }
+
+/* ============================================================
+   v4 · PALETA VERANIEGA (13/12/2026)
+   Agua profunda + sol + coral + arena (los colores del logo).
+   ============================================================ */
+:root {
+  --bg: #08343b;
+  --bg2: #062a30;
+  --card: #0d434b;
+  --card2: #13525b;
+  --line: #1b5f68;
+  --text: #fff3dc;
+  --muted: #a8cfcc;
+  --muted2: #6fa3a2;
+  --primary: #ffc94a;
+  --primary-d: #f2b42c;
+  --secondary: #ff7a59;
+  --violet: #9fb8ff;
+  --pink: #ff7a59;
+  --warn: #ffc94a;
+  --on-primary: #08343b;
+}
+.app-header, .bottom-nav { background: rgba(8,52,59,.97) !important; }
+.btn-primary, .pin-pad button.go, .session-pick.es-hoy .sp-badge, .chip.active, .tag-hoy,
+.user-avatar, .header-avatar { color: var(--on-primary) !important; }
+.chip.active { color: var(--on-primary); }
+.user-avatar, .header-avatar { background-color: var(--secondary) !important; }
+.hoy-card.run { border-left-color: var(--secondary) !important; }
+.hoy-card.run .hoy-ico, .hoy-card.run .hoy-lbl, .he-ico { color: var(--secondary); }
+.hoy-card.test { border-left-color: var(--secondary) !important; }
+.hoy-prueba { background: rgba(255,122,89,.16); color: #ffd2c4; border-left: 3px solid var(--secondary); font-weight: 700; }
+.prog { background: #0a3a41; }
+.prog.food .prog-fill, .prog.p .prog-fill, .su-fill.mid { background: var(--secondary) !important; }
+.prog.c .prog-fill, .prog.agua .prog-fill { background: #5fd6cf !important; }
+.wk, .stat { background: var(--bg2) !important; }
+.field input, .field select, .field textarea, .reloj { background: rgba(0,0,0,.22); border-color: var(--line); }
+.brand-logo, .header-logo { background-color: #047581 !important; }

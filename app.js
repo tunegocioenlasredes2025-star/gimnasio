@@ -477,7 +477,7 @@
     const hechoRun = DB.getCarreras(u.id).some(c => c.fecha === hoy);
     let ico = ICONS.dumbbell, cuerpo = esc(h.texto), btn = '', tono = 'gym';
     if (h.tipo === 'gym') {
-      cuerpo = `<strong>${esc(h.rutina ? h.rutina.nombre : 'Gym')}</strong><span class="hoy-sub">${esc(h.rutina ? h.rutina.sub || '' : '')}${h.descarga ? ' · descarga: mitad de series' : h.adaptacion ? ' · adaptación: 2 series, dejando 3-4 repes' : ''}</span>${h.prueba ? `<span class="hoy-prueba">${esc(h.prueba)}</span>` : ''}<span class="hoy-hora">${ICONS.clock} 8:00 · Inguz Box</span>`;
+      cuerpo = `<strong>${esc(h.rutina ? h.rutina.nombre : 'Gym')}</strong><span class="hoy-sub">${esc(h.rutina ? h.rutina.sub || '' : '')}${h.descarga ? ' · descarga: mitad de series' : ''}</span>${h.prueba ? `<span class="hoy-prueba">${esc(h.prueba)}</span>` : ''}<span class="hoy-hora">${ICONS.clock} 8:00 · Inguz Box</span>`;
       btn = hechoGym ? `<span class="hecho">✔ Hecho</span>` : (h.rutina ? `<button class="btn-primary" id="hoy-empezar" data-rutina="${h.rutina.id}">Empezar</button>` : '');
     } else if (h.tipo === 'correr') {
       ico = ICONS.run; tono = 'run';
@@ -729,7 +729,6 @@
       if (!b) { toast('No se encontró la rutina'); return; }
       const h = DB.hoyToca(state.usuarioId);
       if (h.descarga) { b.ejercicios.forEach(ej => { ej.series = ej.series.slice(0, Math.max(1, Math.ceil(ej.series.length / 2))); }); toast('Semana de descarga: mitad de series'); }
-      else if (h.adaptacion) { b.ejercicios.forEach(ej => { if (ej.series.length === 3) ej.series = ej.series.slice(0, 2); }); toast('Semana de adaptación: 2 series, dejando 3-4 repes'); }
       b.ejercicios.forEach(ej => {
         const u = DB.ultimaCarga(state.usuarioId, ej.ejercicioId);
         if (u) ej.series.forEach((se, i) => {

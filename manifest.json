@@ -4,8 +4,8 @@
   "description": "Entrenamiento, comidas y sueño de Mateo y Stalla",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0e0e0e",
-  "theme_color": "#0e0e0e",
+  "background_color": "#047581",
+  "theme_color": "#08343b",
   "lang": "es-AR",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

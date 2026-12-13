@@ -170,16 +170,15 @@
       ['press-banca', 3, '6-8', '2'], ['flexiones-cerradas', 3, 'máx (dejar 2)', '2'], ['remo-cerrado', 3, '6-8', '2'],
       ['press-militar', 3, '6-8', '2'], ['curl-z', 3, '10-12', '1-2']] },
   ];
-  // Semana de adaptación (lun 14 → vie 18 dic 2026): misma rutina, 2 series por ejercicio, RIR 3-4.
+  // Arrancan el lun 14 dic 2026 con la rutina completa (3 series): ya venían entrenando.
   const INICIO_RUTINA = '2026-12-14';
-  const ADAPTACION = { desde: '2026-12-14', hasta: '2026-12-18' };
   const DESCARGA = { desde: '2027-02-01', hasta: '2027-02-05' };
   // Pruebas dentro de la sesión del día (al principio, después de entrar en calor)
   const PRUEBAS = {
-    '2026-12-17': 'Prueba antes de arrancar: máximo de repes en sentadilla con 60 kg.',
-    '2026-12-18': 'Prueba antes de arrancar: máximo de repes en banca con 50 kg y máximo de dominadas. Peso en ayunas.',
-    '2027-02-25': 'Prueba final: máximo de repes en sentadilla con 60 kg.',
-    '2027-02-26': 'Prueba final: máximo de repes en banca con 50 kg y máximo de dominadas. Peso en ayunas.',
+    '2026-12-17': 'PRUEBA HOY, antes de la rutina y después de entrar en calor: SENTADILLA CON 60 KG, máximo de repes con buena técnica (cadera a la altura de la rodilla o más abajo). Anotá las repes.',
+    '2026-12-18': 'PRUEBA HOY, antes de la rutina y después de entrar en calor: 1) BANCA CON 50 KG, máximo de repes (parar cuando se rompe la técnica). 2) DOMINADAS, máximo de repes (si no sale ninguna, segundos colgado). Y pesate en ayunas al levantarte.',
+    '2027-02-25': 'PRUEBA FINAL: SENTADILLA CON 60 KG, máximo de repes con buena técnica. Compará con la del 17/12.',
+    '2027-02-26': 'PRUEBA FINAL: BANCA CON 50 KG y DOMINADAS, máximo de repes. Peso en ayunas. Compará con las del 18/12.',
   };
   // Desde enero: HIIT en bici opcional los miércoles a la tarde
   const HIIT_DESDE = '2027-01-06';
@@ -589,10 +588,9 @@
       const p = PLAN_VERANO.find(x => x.dia === dow);
       const r = p ? rutinaPlan(usuarioId, p.key) : null;
       const descarga = f >= DESCARGA.desde && f <= DESCARGA.hasta;
-      const adaptacion = f >= ADAPTACION.desde && f <= ADAPTACION.hasta;
       const extra = dow === 3 && f >= HIIT_DESDE ? HIIT_TXT : '';
-      return { tipo: 'gym', rutina: r, descarga, adaptacion, prueba: PRUEBAS[f] || '', extra,
-        texto: (r ? r.nombre : '') + (descarga ? ' · semana de descarga (mitad de series)' : adaptacion ? ' · adaptación (2 series)' : '') };
+      return { tipo: 'gym', rutina: r, descarga, prueba: PRUEBAS[f] || '', extra,
+        texto: (r ? r.nombre : '') + (descarga ? ' · semana de descarga (mitad de series)' : '') };
     }
     if (dow === 6) return { tipo: 'correr', plan: null, texto: 'Trote suave libre' };
     return { tipo: 'descanso', texto: 'Descanso. Si salen en bici, que sea tranqui.' };
