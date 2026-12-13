@@ -1180,3 +1180,113 @@ body {
 @media (max-width: 340px) {
   .sueno-row { flex-direction: column; }
 }
+
+/* ============================================================
+   v3 · ESTILO MARCA (13/12/2026)
+   Menos "app de IA": sin degradados, sin brillos, sin vidrio.
+   Negro + naranja del logo + blanco hueso. Tipografía condensada
+   tipo ropa deportiva. Esquinas más rectas.
+   ============================================================ */
+:root {
+  --bg: #0e0e0e;
+  --bg2: #0a0a0a;
+  --card: #181818;
+  --card2: #222222;
+  --line: #2a2a2a;
+  --text: #f3eee6;
+  --muted: #a39d93;
+  --muted2: #6f6a62;
+  --primary: #ff5a1f;
+  --primary-d: #e2470f;
+  --secondary: #f3eee6;
+  --violet: #9d97b8;
+  --pink: #e86a5a;
+  --warn: #e9b04a;
+  --radius: 10px;
+  --radius-sm: 8px;
+  --shadow: none;
+  --glow: none;
+  --font-ui: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', sans-serif;
+}
+body { background: var(--bg); background-attachment: scroll; letter-spacing: 0; }
+#selector { background: var(--bg); }
+
+/* Logo propio */
+.brand-logo, .brand-logo.img {
+  width: 96px; height: 96px; border-radius: 22px; overflow: hidden;
+  background: #111 url('logo.png') center / cover no-repeat;
+  box-shadow: none; font-size: 0; color: transparent;
+}
+.brand h1 { font-family: var(--font-display); font-size: 38px; letter-spacing: .04em; text-transform: uppercase; font-weight: 800; }
+.header-logo { width: 30px; height: 30px; border-radius: 7px; background: #111 url('logo.png') center / cover no-repeat; flex: 0 0 30px; }
+.header-left { gap: 10px; }
+
+/* Superficies planas */
+.card, .pilar, .session-pick, .user-card, .modal-content, .stat, .stat.accent {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+.card { border-radius: var(--radius); }
+.app-header, .bottom-nav { background: rgba(14,14,14,.96) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border-color: var(--line) !important; }
+
+/* Títulos: condensados, en mayúscula, sin texto degradado */
+.section-head h2 {
+  background: none; -webkit-text-fill-color: currentColor; color: var(--text);
+  font-family: var(--font-display); font-weight: 800; font-size: 34px;
+  text-transform: uppercase; letter-spacing: .01em; line-height: 1;
+}
+.card-head h3, .modal-head h3 { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .03em; font-size: 17px; font-weight: 700; }
+.hoy-body strong { font-family: var(--font-display); font-size: 26px; text-transform: uppercase; letter-spacing: .01em; font-weight: 800; }
+.stat-num, .wk-num, .pilar-val, .record-vals b, .chart-single b { font-family: var(--font-display); letter-spacing: 0; }
+.wk.pr .wk-num { text-shadow: none; }
+.view-section > * { animation: none; }
+
+/* Tarjeta de hoy: bloque con franja de color a la izquierda */
+.hoy-card { background: var(--card) !important; border: 1px solid var(--line) !important; border-left: 4px solid var(--primary) !important; }
+.hoy-card::before, .hoy-card::after { display: none; }
+.hoy-card.run { border-left-color: var(--text) !important; }
+.hoy-card.rest { border-left-color: var(--muted2) !important; }
+.hoy-card.test { border-left-color: var(--warn) !important; }
+.hoy-ico, .hoy-card.run .hoy-ico, .hoy-card.rest .hoy-ico, .hoy-card.test .hoy-ico {
+  background: var(--card2); box-shadow: none; border-radius: 8px; color: var(--primary);
+}
+.hoy-card.run .hoy-ico, .hoy-card.run .hoy-lbl { color: var(--text); }
+.hoy-card.rest .hoy-ico, .hoy-card.rest .hoy-lbl { color: var(--muted); }
+.hoy-lbl { letter-spacing: .12em; }
+.hoy-prueba { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 6px; background: rgba(233,176,74,.1); color: var(--warn); font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.hoy-extra, .hoy-extra.ok { background: transparent; border-top: 1px solid var(--line); }
+.he-ico { background: var(--card2); color: var(--text); border-radius: 6px; }
+
+/* Botones: sólidos */
+.btn-primary, .pin-pad button.go, .session-pick.es-hoy .sp-badge {
+  background: var(--primary) !important; color: #120600 !important; box-shadow: none !important;
+  border-radius: 8px; text-transform: uppercase; letter-spacing: .04em; font-weight: 800;
+}
+.btn-ghost, .btn-sm { border-radius: 8px; background: transparent; border: 1px solid var(--line); box-shadow: none; }
+.chip { border-radius: 6px; background: transparent; border: 1px solid var(--line); }
+.chip.active { background: var(--primary); border-color: var(--primary); color: #120600; box-shadow: none; }
+
+/* Barras de progreso planas */
+.prog { border-radius: 2px; background: #262626; }
+.prog-fill, .prog-fill.full, .su-fill.ok { background: var(--primary) !important; box-shadow: none !important; border-radius: 2px; animation: none; }
+.prog.food .prog-fill, .prog.p .prog-fill, .su-fill.mid { background: var(--warn) !important; }
+.prog.moon .prog-fill { background: var(--violet) !important; }
+.prog.c .prog-fill, .prog.agua .prog-fill { background: #8fb7c9 !important; }
+.prog.g .prog-fill, .su-fill.low { background: var(--pink) !important; }
+
+/* Íconos y badges sin degradado */
+.pilar-ico, .sp-badge, .user-avatar, .header-avatar {
+  background-image: none !important; box-shadow: none !important;
+}
+.sp-badge { background: var(--card2) !important; color: var(--text) !important; border-radius: 6px; font-family: var(--font-display); }
+.session-pick.es-hoy { border-color: var(--primary) !important; }
+.tag-hoy { background: var(--primary) !important; color: #120600 !important; border-radius: 4px; }
+.user-avatar, .header-avatar { background-color: var(--primary) !important; color: #120600 !important; }
+.field input:focus, .field select:focus, .field textarea:focus, .reloj:focus-within { box-shadow: none; border-color: var(--primary); }
+.nav-btn.active { color: var(--primary); }
+.nav-btn.active::before { border-radius: 0; box-shadow: none; width: 22px; }
+.nav-btn.active .nav-ico { transform: none; }
+.modal-content { border-radius: 14px 14px 0 0 !important; }
+.header-name { text-transform: uppercase; letter-spacing: .03em; font-size: 19px; }

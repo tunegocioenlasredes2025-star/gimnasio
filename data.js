@@ -133,6 +133,15 @@
     { id: 'curl-inclinado',       nombre: 'Curl inclinado',         categoria: 'Bíceps',    principal: false, tipo: 'carga',    rango: 'hipertrofia' },
     { id: 'rueda-abdominal',      nombre: 'Rueda abdominal / crunch polea', categoria: 'Core', principal: false, tipo: 'corporal', rango: 'accesorio' },
     { id: 'estocadas-caminando',  nombre: 'Estocadas caminando',    categoria: 'Pierna',    principal: false, tipo: 'carga',    rango: 'hipertrofia' },
+    // Rutina de Mateo y Stalla (13/12)
+    { id: 'flexiones-cerradas',   nombre: 'Flexiones cerradas',     categoria: 'Tríceps',   principal: false, tipo: 'corporal', rango: 'accesorio' },
+    { id: 'remo-cerrado',         nombre: 'Remo cerrado',           categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
+    { id: 'remo-abierto',         nombre: 'Remo abierto',           categoria: 'Espalda',   principal: false, tipo: 'carga',    rango: 'hipertrofia' },
+    { id: 'nordic',               nombre: 'Nordic curl',            categoria: 'Pierna',    principal: false, tipo: 'corporal', rango: 'accesorio' },
+    { id: 'aductores',            nombre: 'Aductores (máquina)',    categoria: 'Pierna',    principal: false, tipo: 'carga',    rango: 'accesorio' },
+    { id: 'abductores',           nombre: 'Abductores (máquina)',   categoria: 'Glúteo',    principal: false, tipo: 'carga',    rango: 'accesorio' },
+    { id: 'soga',                 nombre: 'Gemelos · saltar la soga', categoria: 'Pierna',  principal: false, tipo: 'corporal', rango: 'accesorio' },
+    { id: 'core-11',              nombre: 'Core 11 minutos',        categoria: 'Core',      principal: false, tipo: 'corporal', rango: 'accesorio' },
     // Velocidad
     { id: 'sprint-10',            nombre: 'Sprint 10 m',            categoria: 'Velocidad', principal: true,  tipo: 'velocidad', rango: null },
     { id: 'sprint-20',            nombre: 'Sprint 20 m',            categoria: 'Velocidad', principal: true,  tipo: 'velocidad', rango: null },
@@ -143,50 +152,55 @@
      PLAN VERANO 2026-27 (de G:\\Mi unidad\\Verano\\Gym\\PLAN ENTRENAMIENTO.md)
      [ejercicioId, series, reps, RIR]
      ============================================================ */
+  const PLAN_VERSION = 2; // 2 = rutina de Mateo y Stalla (13/12/2026)
   const PLAN_VERANO = [
-    { key: 'fg-a', nombre: 'Físico general A', sub: 'Cuerpo completo · semana de arranque', ejercicios: [
-      ['sentadilla-goblet', 3, '10', '3-4'], ['press-banca', 3, '8', '3-4'], ['remo-mancuerna', 3, '10', '3-4'],
-      ['press-hombro-manc', 2, '10', '3-4'], ['hip-thrust', 3, '10', '3-4'], ['plancha', 3, '30"', '']] },
-    { key: 'fg-b', nombre: 'Físico general B', sub: 'Cuerpo completo · semana de arranque', ejercicios: [
-      ['peso-muerto-rumano', 3, '10', '3-4'], ['jalon', 3, '10', '3-4'], ['press-inclinado-manc', 3, '10', '3-4'],
-      ['estocadas-caminando', 2, '10 c/pierna', '3-4'], ['face-pull', 3, '15', '3'], ['abdominales', 3, '12', '']] },
-    { key: 'pierna-a', nombre: 'Pierna A', sub: 'Cuádriceps · lunes', dia: 1, ejercicios: [
-      ['sentadilla', 3, '5-8', '2'], ['prensa', 3, '8-12', '2'], ['curl-femoral', 3, '10-12', '1-2'],
-      ['extension-cuadriceps', 2, '12-15', '1-2'], ['gemelos', 3, '10-15', '1-2'], ['plancha', 3, '40"', '']] },
+    { key: 'legs', nombre: 'Legs', sub: 'Pierna · lunes', dia: 1, ejercicios: [
+      ['sentadilla', 3, '6-8', '2'], ['extension-cuadriceps', 3, '10-12', '1-2'], ['curl-femoral', 3, '10-12', '1-2'],
+      ['soga', 6, '40" saltando + 20" pausa', ''], ['aductores', 3, '12-15', '1-2'], ['core-11', 1, '11 min', '']] },
     { key: 'push', nombre: 'Push', sub: 'Pecho / Hombro / Tríceps · martes', dia: 2, ejercicios: [
-      ['press-banca', 3, '5-8', '2'], ['press-inclinado-manc', 3, '8-12', '2'], ['press-hombro-manc', 3, '8-10', '2'],
-      ['elevaciones-laterales', 3, '12-15', '1-2'], ['triceps-soga', 3, '10-15', '1-2'], ['face-pull', 2, '15', '2']] },
+      ['press-banca', 3, '6-8', '2'], ['press-inclinado-manc', 3, '10-12', '2'], ['press-hombro-manc', 3, '10-12', '2'],
+      ['elevaciones-laterales', 3, '12-15', '1-2'], ['press-frances', 3, '10-12', '1-2'], ['flexiones-cerradas', 3, 'máx (dejar 2)', '2']] },
     { key: 'pull', nombre: 'Pull', sub: 'Espalda / Bíceps · miércoles', dia: 3, ejercicios: [
-      ['dominadas', 3, '5-10', '2'], ['remo-barra', 3, '6-10', '2'], ['remo-polea', 3, '8-12', '2'],
-      ['pajaro', 2, '12-15', '1-2'], ['curl-z', 3, '8-12', '1-2'], ['curl-martillo', 2, '10-12', '1-2']] },
-    { key: 'pierna-b', nombre: 'Pierna B', sub: 'Glúteo / Isquios · jueves', dia: 4, ejercicios: [
-      ['peso-muerto', 3, '5', '2-3'], ['hip-thrust', 3, '8-12', '2'], ['sentadilla-bulgara', 2, '8-10 c/pierna', '2'],
-      ['curl-femoral', 2, '10-12', '1-2'], ['gemelos-sentado', 3, '12-15', '1-2'], ['rueda-abdominal', 3, '10-12', '']] },
-    { key: 'torso', nombre: 'Torso', sub: 'Pecho / Espalda / Brazos · viernes', dia: 5, ejercicios: [
-      ['press-banca-manc', 3, '6-10', '2'], ['jalon', 3, '8-12', '2'], ['remo-pecho-apoyado', 3, '8-12', '2'],
-      ['elevaciones-laterales', 3, '12-15', '1-2'], ['fondos', 2, '8-12', '2'], ['curl-inclinado', 2, '10-12', '1-2']] },
+      ['dominadas', 3, '6-8', '2'], ['remo-cerrado', 3, '6-8', '2'], ['remo-abierto', 3, '10-12', '2'],
+      ['curl-biceps-sentado', 3, '10-12', '1-2'], ['curl-z', 3, '10-12', '1-2'], ['face-pull', 2, '15', '2']] },
+    { key: 'inferior', nombre: 'Inferior', sub: 'Pierna · jueves', dia: 4, ejercicios: [
+      ['peso-muerto', 3, '6-8', '2'], ['sentadilla', 3, '8 (más liviana)', '3'], ['nordic', 2, '3-5 (solo bajada)', ''],
+      ['gemelos', 3, '12-15', '1-2'], ['abductores', 3, '12-15', '1-2'], ['core-11', 1, '11 min', '']] },
+    { key: 'superior', nombre: 'Superior', sub: 'Pecho / Espalda / Brazos · viernes', dia: 5, ejercicios: [
+      ['press-banca', 3, '6-8', '2'], ['flexiones-cerradas', 3, 'máx (dejar 2)', '2'], ['remo-cerrado', 3, '6-8', '2'],
+      ['press-militar', 3, '6-8', '2'], ['curl-z', 3, '10-12', '1-2']] },
   ];
-  // Semana de físico general (jue 10 → vie 18 dic 2026). El 18 es día de pruebas.
-  const CAL_FISICO = { '2026-12-10': 'fg-a', '2026-12-11': 'fg-b', '2026-12-14': 'fg-a', '2026-12-15': 'fg-b', '2026-12-16': 'fg-a', '2026-12-17': 'fg-b' };
-  const DIA_PRUEBAS = ['2026-12-18'];
-  const INICIO_RUTINA = '2026-12-21';
+  // Semana de adaptación (lun 14 → vie 18 dic 2026): misma rutina, 2 series por ejercicio, RIR 3-4.
+  const INICIO_RUTINA = '2026-12-14';
+  const ADAPTACION = { desde: '2026-12-14', hasta: '2026-12-18' };
   const DESCARGA = { desde: '2027-02-01', hasta: '2027-02-05' };
+  // Pruebas dentro de la sesión del día (al principio, después de entrar en calor)
+  const PRUEBAS = {
+    '2026-12-17': 'Prueba antes de arrancar: máximo de repes en sentadilla con 60 kg.',
+    '2026-12-18': 'Prueba antes de arrancar: máximo de repes en banca con 50 kg y máximo de dominadas. Peso en ayunas.',
+    '2027-02-25': 'Prueba final: máximo de repes en sentadilla con 60 kg.',
+    '2027-02-26': 'Prueba final: máximo de repes en banca con 50 kg y máximo de dominadas. Peso en ayunas.',
+  };
+  // Desde enero: HIIT en bici opcional los miércoles a la tarde
+  const HIIT_DESDE = '2027-01-06';
+  const HIIT_TXT = 'A la tarde (opcional): HIIT en bici · 5\' suave + 8 × (30" a fondo + 90" suave)';
 
   // Plan de correr: un sábado por semana (12 semanas)
   const PLAN_CORRER = [
     { fecha: '2026-12-12', txt: '8 × (2\' trote + 1\' caminar)', min: 16 },
-    { fecha: '2026-12-19', txt: '6 × (3\' trote + 1\' caminar)', min: 18 },
-    { fecha: '2026-12-26', txt: '5 × (4\' trote + 1\' caminar)', min: 20 },
-    { fecha: '2027-01-02', txt: '3 × (7\' trote + 1\' caminar)', min: 21 },
-    { fecha: '2027-01-09', txt: '2 × (12\' trote + 2\' caminar)', min: 24 },
-    { fecha: '2027-01-16', txt: '26\' seguidos', min: 26 },
-    { fecha: '2027-01-23', txt: '29\' seguidos', min: 29 },
-    { fecha: '2027-01-30', txt: '32\' seguidos · prueba de 5 km', min: 32 },
+    { fecha: '2026-12-19', txt: '8 × (2\' trote + 1\'30 caminar) · repetir semana 1', min: 16 },
+    { fecha: '2026-12-26', txt: '6 × (3\' trote + 1\' caminar)', min: 18 },
+    { fecha: '2027-01-02', txt: '5 × (4\' trote + 1\' caminar)', min: 20 },
+    { fecha: '2027-01-09', txt: '3 × (7\' trote + 1\' caminar)', min: 21 },
+    { fecha: '2027-01-16', txt: '2 × (12\' trote + 2\' caminar)', min: 24 },
+    { fecha: '2027-01-23', txt: '26\' seguidos', min: 26 },
+    { fecha: '2027-01-30', txt: '29\' seguidos · prueba de 5 km', min: 29 },
     { fecha: '2027-02-06', txt: '25\' suaves (descarga)', min: 25 },
-    { fecha: '2027-02-13', txt: '35\' seguidos', min: 35 },
-    { fecha: '2027-02-20', txt: '38\' seguidos', min: 38 },
-    { fecha: '2027-02-27', txt: '42\' seguidos · prueba final', min: 42 },
+    { fecha: '2027-02-13', txt: '32\' seguidos', min: 32 },
+    { fecha: '2027-02-20', txt: '36\' seguidos', min: 36 },
+    { fecha: '2027-02-27', txt: '40\' seguidos · prueba final', min: 40 },
   ];
+
 
   // Plantillas viejas (se mantienen por compatibilidad)
   const SESIONES = {
@@ -550,12 +564,16 @@
   function cargarPlanVerano(usuarioId, reemplazar) {
     const u = getUsuario(usuarioId); if (!u) return;
     const nuevas = rutinasPlanVerano();
-    if (reemplazar) u.rutinas = nuevas;
+    if (reemplazar === 'plan') {
+      const propias = (u.rutinas || []).filter(r => !r.planKey);
+      u.rutinas = nuevas.concat(propias.map((r, i) => Object.assign(r, { orden: nuevas.length + i })));
+    } else if (reemplazar) u.rutinas = nuevas;
     else {
       const ya = new Set((u.rutinas || []).map(r => r.planKey).filter(Boolean));
       nuevas.filter(r => !ya.has(r.planKey)).forEach(r => { r.orden = u.rutinas.length; u.rutinas.push(r); });
     }
     u.planVerano = true;
+    u.planVersion = PLAN_VERSION;
     persistUsuario(u);
   }
   function rutinaPlan(usuarioId, key) { return getRutinas(usuarioId).find(r => r.planKey === key) || null; }
@@ -565,18 +583,19 @@
     const f = fechaISO || todayISO();
     const d = new Date(f + 'T00:00:00');
     const dow = d.getDay();
-    if (DIA_PRUEBAS.includes(f)) return { tipo: 'pruebas', texto: 'Día de pruebas: banca con 50 kg, sentadilla con 60 kg (máximo de repes), dominadas, plancha y peso.' };
     const carrera = PLAN_CORRER.find(p => p.fecha === f);
     if (carrera) return { tipo: 'correr', plan: carrera, texto: carrera.txt };
-    if (CAL_FISICO[f]) { const r = rutinaPlan(usuarioId, CAL_FISICO[f]); return { tipo: 'gym', rutina: r, texto: r ? r.nombre : '' }; }
     if (f >= INICIO_RUTINA && dow >= 1 && dow <= 5) {
       const p = PLAN_VERANO.find(x => x.dia === dow);
       const r = p ? rutinaPlan(usuarioId, p.key) : null;
       const descarga = f >= DESCARGA.desde && f <= DESCARGA.hasta;
-      return { tipo: 'gym', rutina: r, descarga, texto: (r ? r.nombre : '') + (descarga ? ' · semana de descarga (mitad de series)' : '') };
+      const adaptacion = f >= ADAPTACION.desde && f <= ADAPTACION.hasta;
+      const extra = dow === 3 && f >= HIIT_DESDE ? HIIT_TXT : '';
+      return { tipo: 'gym', rutina: r, descarga, adaptacion, prueba: PRUEBAS[f] || '', extra,
+        texto: (r ? r.nombre : '') + (descarga ? ' · semana de descarga (mitad de series)' : adaptacion ? ' · adaptación (2 series)' : '') };
     }
-    if (dow === 6) { const prox = PLAN_CORRER.find(p => p.fecha >= f); return { tipo: 'correr', plan: null, texto: prox ? 'Salida libre suave' : 'Correr suave (libre)' }; }
-    return { tipo: 'descanso', texto: 'Descanso. Comé bien y dormí 8 horas o más.' };
+    if (dow === 6) return { tipo: 'correr', plan: null, texto: 'Trote suave libre' };
+    return { tipo: 'descanso', texto: 'Descanso. Si salen en bici, que sea tranqui.' };
   }
   function getRutinas(usuarioId) {
     const u = getUsuario(usuarioId);
@@ -1265,6 +1284,7 @@
     d.usuarios.forEach(u => {
       ensureUsuarioShape(u);
       if (!u.planVerano) cargarPlanVerano(u.id, esRutinaVieja(u));
+      else if ((u.id === 'US-mateo' || u.id === 'US-stalla') && (u.planVersion || 1) < PLAN_VERSION) cargarPlanVerano(u.id, 'plan');
     });
     d._seeded = true;
     save();
