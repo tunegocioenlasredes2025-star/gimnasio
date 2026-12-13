@@ -1327,3 +1327,8 @@ body { background: var(--bg); background-attachment: scroll; letter-spacing: 0; 
 .wk, .stat { background: var(--bg2) !important; }
 .field input, .field select, .field textarea, .reloj { background: rgba(0,0,0,.22); border-color: var(--line); }
 .brand-logo, .header-logo { background-color: #047581 !important; }
+/* Core / soga: vueltas y minutos */
+.circ-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.circ-todo { border-color: var(--primary) !important; color: var(--primary); }
+.circ-ok { color: #5fd6cf; font-weight: 800; font-size: 13.5px; }
+.circ-falta { color: var(--secondary); font-weight: 700; font-size: 13.5px; }

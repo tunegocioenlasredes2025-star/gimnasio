@@ -29,6 +29,7 @@
     corporal:   { label: 'Peso corporal',    campos: ['reps', 'rir'] },
     pliometria: { label: 'Pliometría',       campos: ['reps', 'altura', 'distancia'] },
     velocidad:  { label: 'Velocidad',        campos: ['distancia', 'tiempo'] },
+    circuito:   { label: 'Vueltas y minutos', campos: ['vueltas', 'minutos'] },
   };
 
   /* ============================================================
@@ -140,8 +141,8 @@
     { id: 'nordic',               nombre: 'Nordic curl',            categoria: 'Pierna',    principal: false, tipo: 'corporal', rango: 'accesorio' },
     { id: 'aductores',            nombre: 'Aductores (máquina)',    categoria: 'Pierna',    principal: false, tipo: 'carga',    rango: 'accesorio' },
     { id: 'abductores',           nombre: 'Abductores (máquina)',   categoria: 'Glúteo',    principal: false, tipo: 'carga',    rango: 'accesorio' },
-    { id: 'soga',                 nombre: 'Gemelos · saltar la soga', categoria: 'Pierna',  principal: false, tipo: 'corporal', rango: 'accesorio' },
-    { id: 'core-11',              nombre: 'Core 11 minutos',        categoria: 'Core',      principal: false, tipo: 'corporal', rango: 'accesorio' },
+    { id: 'soga',                 nombre: 'Gemelos · saltar la soga', categoria: 'Pierna',  principal: false, tipo: 'circuito', rango: 'accesorio' },
+    { id: 'core-11',              nombre: 'Core 11 minutos',        categoria: 'Core',      principal: false, tipo: 'circuito', rango: 'accesorio' },
     // Velocidad
     { id: 'sprint-10',            nombre: 'Sprint 10 m',            categoria: 'Velocidad', principal: true,  tipo: 'velocidad', rango: null },
     { id: 'sprint-20',            nombre: 'Sprint 20 m',            categoria: 'Velocidad', principal: true,  tipo: 'velocidad', rango: null },
@@ -152,11 +153,11 @@
      PLAN VERANO 2026-27 (de G:\\Mi unidad\\Verano\\Gym\\PLAN ENTRENAMIENTO.md)
      [ejercicioId, series, reps, RIR]
      ============================================================ */
-  const PLAN_VERSION = 2; // 2 = rutina de Mateo y Stalla (13/12/2026)
+  const PLAN_VERSION = 3; // 2 = rutina de Mateo y Stalla (13/12/2026)
   const PLAN_VERANO = [
     { key: 'legs', nombre: 'Legs', sub: 'Pierna · lunes', dia: 1, ejercicios: [
       ['sentadilla', 3, '6-8', '2'], ['extension-cuadriceps', 3, '10-12', '1-2'], ['curl-femoral', 3, '10-12', '1-2'],
-      ['soga', 6, '40" saltando + 20" pausa', ''], ['aductores', 3, '12-15', '1-2'], ['core-11', 1, '11 min', '']] },
+      ['soga', 1, '6 vueltas de 40" saltando + 20" pausa', '', { vueltas: 6, minutos: 6 }], ['aductores', 3, '12-15', '1-2'], ['core-11', 1, '11 minutos', '', { minutos: 11 }]] },
     { key: 'push', nombre: 'Push', sub: 'Pecho / Hombro / Tríceps · martes', dia: 2, ejercicios: [
       ['press-banca', 3, '6-8', '2'], ['press-inclinado-manc', 3, '10-12', '2'], ['press-hombro-manc', 3, '10-12', '2'],
       ['elevaciones-laterales', 3, '12-15', '1-2'], ['press-frances', 3, '10-12', '1-2'], ['flexiones-cerradas', 3, 'máx (dejar 2)', '2']] },
@@ -165,7 +166,7 @@
       ['curl-biceps-sentado', 3, '10-12', '1-2'], ['curl-z', 3, '10-12', '1-2'], ['face-pull', 2, '15', '2']] },
     { key: 'inferior', nombre: 'Inferior', sub: 'Pierna · jueves', dia: 4, ejercicios: [
       ['peso-muerto', 3, '6-8', '2'], ['sentadilla', 3, '8 (más liviana)', '3'], ['nordic', 2, '3-5 (solo bajada)', ''],
-      ['gemelos', 3, '12-15', '1-2'], ['abductores', 3, '12-15', '1-2'], ['core-11', 1, '11 min', '']] },
+      ['gemelos', 3, '12-15', '1-2'], ['abductores', 3, '12-15', '1-2'], ['core-11', 1, '11 minutos', '', { minutos: 11 }]] },
     { key: 'superior', nombre: 'Superior', sub: 'Pecho / Espalda / Brazos · viernes', dia: 5, ejercicios: [
       ['press-banca', 3, '6-8', '2'], ['flexiones-cerradas', 3, 'máx (dejar 2)', '2'], ['remo-cerrado', 3, '6-8', '2'],
       ['press-militar', 3, '6-8', '2'], ['curl-z', 3, '10-12', '1-2']] },
@@ -554,9 +555,10 @@
   function rutinasPlanVerano() {
     return PLAN_VERANO.map((s, i) => ({
       id: uid('RT'), nombre: s.nombre, sub: s.sub, orden: i, planKey: s.key,
-      ejercicios: s.ejercicios.map(([id, series, reps, rir]) => Object.assign(
+      ejercicios: s.ejercicios.map(([id, series, reps, rir, obj]) => Object.assign(
         ejercicioRutinaDesde(EJERCICIOS_BASE.find(e => e.id === id) || { id, nombre: id }),
-        { seriesObjetivo: series, repsObjetivo: reps, rirObjetivo: rir })),
+        { seriesObjetivo: series, repsObjetivo: reps, rirObjetivo: rir },
+        obj ? { vueltasObj: obj.vueltas || null, minObj: obj.minutos || null } : {})),
     }));
   }
   // Reemplaza (o agrega) las rutinas del plan de verano en un usuario
@@ -690,7 +692,7 @@
   }
   function getSesion(id) { return load().sesiones.find(s => s.id === id) || null; }
 
-  function nuevaSerie() { return { peso: '', reps: '', rir: '', altura: '', distancia: '', tiempo: '', notas: '' }; }
+  function nuevaSerie() { return { peso: '', reps: '', rir: '', altura: '', distancia: '', tiempo: '', vueltas: '', minutos: '', notas: '' }; }
 
   // Construye un ejercicio de sesión a partir de un ejercicio de rutina (con sus series objetivo)
   function ejercicioSesionDesdeRutina(er) {
@@ -700,6 +702,7 @@
       ejercicioId: er.ejercicioId, nombre: er.nombre, categoria: er.categoria,
       tipo: er.tipo || 'carga', rango: er.rango || null, principal: !!er.principal,
       repsObjetivo: er.repsObjetivo || '', rirObjetivo: er.rirObjetivo || '',
+      vueltasObj: er.vueltasObj || null, minObj: er.minObj || null,
       series, notas: '',
     };
   }
@@ -755,7 +758,7 @@
   /* ============================================================
      CÁLCULOS: volumen (con peso corporal), records, métricas
      ============================================================ */
-  function serieValida(se) { return num(se.reps) > 0 || num(se.distancia) > 0 || String(se.tiempo || '').trim() !== ''; }
+  function serieValida(se) { return num(se.reps) > 0 || num(se.distancia) > 0 || String(se.tiempo || '').trim() !== '' || num(se.vueltas) > 0 || num(se.minutos) > 0; }
   function e1rm(peso, reps) { peso = num(peso); reps = num(reps); if (!reps) return 0; return peso * (1 + reps / 30); }
 
   // Carga efectiva de una serie según el tipo (peso corporal para ejercicios corporales)
@@ -964,7 +967,7 @@
     for (const s of sesiones) {
       const ej = (s.ejercicios || []).find(x => x.ejercicioId === ejercicioId);
       if (ej && (ej.series || []).some(serieValida)) {
-        return { fecha: s.fecha, series: ej.series.map(se => ({ peso: se.peso, reps: se.reps, altura: se.altura, distancia: se.distancia, tiempo: se.tiempo })) };
+        return { fecha: s.fecha, series: ej.series.map(se => ({ peso: se.peso, reps: se.reps, altura: se.altura, distancia: se.distancia, tiempo: se.tiempo, vueltas: se.vueltas, minutos: se.minutos })) };
       }
     }
     return null;

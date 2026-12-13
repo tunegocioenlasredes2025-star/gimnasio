@@ -44,6 +44,8 @@
     altura:    { lbl: 'Altura', ph: 'cm',   im: 'numeric' },
     distancia: { lbl: 'Dist.',  ph: 'm',    im: 'numeric' },
     tiempo:    { lbl: 'Tiempo', ph: 'seg',  im: 'decimal' },
+    vueltas:   { lbl: 'Vueltas', ph: 'vueltas', im: 'numeric' },
+    minutos:   { lbl: 'Minutos', ph: 'min',  im: 'decimal' },
   };
 
   const state = {
@@ -694,6 +696,7 @@
       ultimaTxt = ultima.series.filter(s => DB.serieValida(s)).map(s => {
         if (tipo === 'carga') return `${esc(s.peso || 0)}×${esc(s.reps)}`;
         if (tipo === 'velocidad') return `${esc(s.distancia || '?')}m ${s.tiempo ? 'en ' + esc(s.tiempo) + 's' : ''}`.trim();
+        if (tipo === 'circuito') return [s.vueltas ? esc(s.vueltas) + ' vueltas' : '', s.minutos ? esc(s.minutos) + ' min' : ''].filter(Boolean).join(' · ');
         return `${esc(s.reps)}${s.altura ? ' · ' + esc(s.altura) + 'cm' : ''}`;
       }).join(' · ');
     }
@@ -711,14 +714,28 @@
           <button class="ej-del" data-ej="${idx}" title="Quitar ejercicio">${ICONS.trash}</button>
         </div>
       </div>
-      ${ej.repsObjetivo ? `<div class="ej-obj">Objetivo: <b>${ej.series.length}×${esc(ej.repsObjetivo)}</b>${ej.rirObjetivo ? ` · RIR ${esc(ej.rirObjetivo)}` : ''}</div>` : ''}
+      ${tipo === 'circuito' ? `<div class="ej-obj">Objetivo: <b>${esc(ej.repsObjetivo || '')}</b></div>${circuitoEstado(ej, idx)}`
+        : ej.repsObjetivo ? `<div class="ej-obj">Objetivo: <b>${ej.series.length}×${esc(ej.repsObjetivo)}</b>${ej.rirObjetivo ? ` · RIR ${esc(ej.rirObjetivo)}` : ''}</div>` : ''}
       ${ultima ? `<div class="ej-last"><span>Última vez: ${ultimaTxt || '—'}</span><button class="ej-repetir" data-ej="${idx}" type="button">${ICONS.copy} Repetir</button></div>` : ''}
       <div class="ej-delta ${mejora ? 'show' : ''}" data-delta="${idx}">${mejora || ''}</div>
       ${prog ? `<div class="ej-hint ${prog.tipo === 'subir' ? 'up' : ''}"><span class="hint-ico">${prog.tipo === 'subir' ? ICONS.up : ICONS.info}</span>${esc(prog.texto)}</div>` : ''}
       ${cabecera}
       <div class="series-cont">${series}</div>
-      <button class="btn-ghost btn-sm add-serie" data-ej="${idx}">＋ Serie</button>
+      ${tipo === 'circuito' ? '' : `<button class="btn-ghost btn-sm add-serie" data-ej="${idx}">＋ Serie</button>`}
     </div>`;
+  }
+  // Core / soga: ¿completaron las vueltas y los minutos?
+  function circuitoCompleto(ej) {
+    const se = (ej.series || [])[0] || {};
+    const okV = !ej.vueltasObj || num(se.vueltas) >= ej.vueltasObj;
+    const okM = !ej.minObj || num(se.minutos) >= ej.minObj;
+    return { okV, okM, ok: okV && okM, cargado: num(se.vueltas) > 0 || num(se.minutos) > 0 };
+  }
+  function circuitoEstado(ej, idx) {
+    const c = circuitoCompleto(ej);
+    const estado = !c.cargado ? '' : c.ok ? '<span class="circ-ok">✔ Completo</span>'
+      : `<span class="circ-falta">Faltó: ${[!c.okV ? 'vueltas' : '', !c.okM ? 'minutos' : ''].filter(Boolean).join(' y ')}</span>`;
+    return `<div class="circ-row" data-circ="${idx}"><button class="btn-sm circ-todo" data-ej="${idx}" type="button">✔ Lo completé todo</button>${estado}</div>`;
   }
 
   function iniciarSesion(rutinaId) {
@@ -908,6 +925,7 @@
   function serieDetalleTxt(se, tipo, xMano) {
     if (tipo === 'carga') return `<b>${esc(se.peso || 0)}kg${xMano ? ' c/u' : ''}</b> × ${esc(se.reps)}${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
     if (tipo === 'velocidad') return `<b>${esc(se.distancia || '?')} m</b>${se.tiempo ? ` en <i>${esc(se.tiempo)}s</i>` : ''}`;
+    if (tipo === 'circuito') return `<b>${[se.vueltas ? esc(se.vueltas) + ' vueltas' : '', se.minutos ? esc(se.minutos) + ' min' : ''].filter(Boolean).join(' · ') || '—'}</b>`;
     if (tipo === 'pliometria') return `<b>${esc(se.reps)} reps</b>${se.altura ? ` · ${esc(se.altura)}cm` : ''}${se.distancia ? ` · ${esc(se.distancia)}m` : ''}`;
     return `<b>${esc(se.reps)} reps</b>${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
   }
@@ -1247,11 +1265,20 @@
         const ej = +t.dataset.ej, se = +t.dataset.se, k = t.dataset.k;
         state.borrador.ejercicios[ej].series[se][k] = t.value;
         actualizarDelta(ej);
+        const circ = $(`[data-circ="${ej}"]`);
+        if (circ) circ.outerHTML = circuitoEstado(state.borrador.ejercicios[ej], ej);
       }
     });
     cont.addEventListener('click', (e) => {
       const t = e.target;
       const repetir = t.closest('.ej-repetir');
+      if (t.closest('.circ-todo')) {
+        const ej = state.borrador.ejercicios[+t.closest('.circ-todo').dataset.ej];
+        const se = ej.series[0] || (ej.series[0] = DB.nuevaSerie());
+        if (ej.vueltasObj) se.vueltas = String(ej.vueltasObj);
+        if (ej.minObj) se.minutos = String(ej.minObj);
+        rerenderEjercicios(); return;
+      }
       if (t.classList.contains('add-serie')) { state.borrador.ejercicios[+t.dataset.ej].series.push(DB.nuevaSerie()); rerenderEjercicios(); }
       else if (t.classList.contains('serie-del')) {
         const ej = +t.dataset.ej, se = +t.dataset.se;
@@ -1287,7 +1314,7 @@
   function repetirUltima(idx) {
     const ej = state.borrador.ejercicios[idx];
     const u = DB.ultimaCarga(state.usuarioId, ej.ejercicioId); if (!u) return;
-    ej.series = u.series.map(s => Object.assign(DB.nuevaSerie(), { peso: s.peso || '', reps: s.reps || '', distancia: s.distancia || '', tiempo: s.tiempo || '', altura: s.altura || '' }));
+    ej.series = u.series.map(s => Object.assign(DB.nuevaSerie(), { peso: s.peso || '', reps: s.reps || '', distancia: s.distancia || '', tiempo: s.tiempo || '', altura: s.altura || '', vueltas: s.vueltas || '', minutos: s.minutos || '' }));
     if (!ej.series.length) ej.series = [DB.nuevaSerie()];
     rerenderEjercicios(); toast('Cargado de la última vez');
   }
