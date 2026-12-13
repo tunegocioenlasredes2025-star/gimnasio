@@ -171,6 +171,29 @@
       ['press-banca', 3, '6-8', '2'], ['flexiones-cerradas', 3, 'máx (dejar 2)', '2'], ['remo-cerrado', 3, '6-8', '2'],
       ['press-militar', 3, '6-8', '2'], ['curl-z', 3, '10-12', '1-2']] },
   ];
+  const PLAN_V1 = [ // plan viejo (09/12), lo usan chucky y Joaco
+    { key: 'fg-a', nombre: 'Físico general A', sub: 'Cuerpo completo · semana de arranque', ejercicios: [
+      ['sentadilla-goblet', 3, '10', '3-4'], ['press-banca', 3, '8', '3-4'], ['remo-mancuerna', 3, '10', '3-4'],
+      ['press-hombro-manc', 2, '10', '3-4'], ['hip-thrust', 3, '10', '3-4'], ['plancha', 3, '30"', '']] },
+    { key: 'fg-b', nombre: 'Físico general B', sub: 'Cuerpo completo · semana de arranque', ejercicios: [
+      ['peso-muerto-rumano', 3, '10', '3-4'], ['jalon', 3, '10', '3-4'], ['press-inclinado-manc', 3, '10', '3-4'],
+      ['estocadas-caminando', 2, '10 c/pierna', '3-4'], ['face-pull', 3, '15', '3'], ['abdominales', 3, '12', '']] },
+    { key: 'pierna-a', nombre: 'Pierna A', sub: 'Cuádriceps · lunes', dia: 1, ejercicios: [
+      ['sentadilla', 3, '5-8', '2'], ['prensa', 3, '8-12', '2'], ['curl-femoral', 3, '10-12', '1-2'],
+      ['extension-cuadriceps', 2, '12-15', '1-2'], ['gemelos', 3, '10-15', '1-2'], ['plancha', 3, '40"', '']] },
+    { key: 'push', nombre: 'Push', sub: 'Pecho / Hombro / Tríceps · martes', dia: 2, ejercicios: [
+      ['press-banca', 3, '5-8', '2'], ['press-inclinado-manc', 3, '8-12', '2'], ['press-hombro-manc', 3, '8-10', '2'],
+      ['elevaciones-laterales', 3, '12-15', '1-2'], ['triceps-soga', 3, '10-15', '1-2'], ['face-pull', 2, '15', '2']] },
+    { key: 'pull', nombre: 'Pull', sub: 'Espalda / Bíceps · miércoles', dia: 3, ejercicios: [
+      ['dominadas', 3, '5-10', '2'], ['remo-barra', 3, '6-10', '2'], ['remo-polea', 3, '8-12', '2'],
+      ['pajaro', 2, '12-15', '1-2'], ['curl-z', 3, '8-12', '1-2'], ['curl-martillo', 2, '10-12', '1-2']] },
+    { key: 'pierna-b', nombre: 'Pierna B', sub: 'Glúteo / Isquios · jueves', dia: 4, ejercicios: [
+      ['peso-muerto', 3, '5', '2-3'], ['hip-thrust', 3, '8-12', '2'], ['sentadilla-bulgara', 2, '8-10 c/pierna', '2'],
+      ['curl-femoral', 2, '10-12', '1-2'], ['gemelos-sentado', 3, '12-15', '1-2'], ['rueda-abdominal', 3, '10-12', '']] },
+    { key: 'torso', nombre: 'Torso', sub: 'Pecho / Espalda / Brazos · viernes', dia: 5, ejercicios: [
+      ['press-banca-manc', 3, '6-10', '2'], ['jalon', 3, '8-12', '2'], ['remo-pecho-apoyado', 3, '8-12', '2'],
+      ['elevaciones-laterales', 3, '12-15', '1-2'], ['fondos', 2, '8-12', '2'], ['curl-inclinado', 2, '10-12', '1-2']] },
+  ];
   // Arrancan el lun 14 dic 2026 con la rutina completa (3 series): ya venían entrenando.
   const INICIO_RUTINA = '2026-12-14';
   const DESCARGA = { desde: '2027-02-01', hasta: '2027-02-05' };
@@ -385,10 +408,14 @@
       const pull = Cloud.pullAll().catch(e => { console.error('No se pudo sincronizar con la nube, uso datos locales', e); Cloud.online = false; return false; });
       if (cache.usuarios.length) {
         // Ya hay datos en el celular: mostrar al toque y actualizar cuando llegue la nube
-        pull.then(cambio => { if (cambio) { seedIfEmpty(); avisarCambio(); } Cloud.avisar(); });
-      } else {
-        await Promise.race([pull, new Promise(r => setTimeout(r, 8000))]);
+        // OJO: las migraciones (seedIfEmpty) corren DESPUÉS de traer la nube. Si corren sobre una
+        // copia vieja del celular, le ponen un _u nuevo y pisan lo que está en la nube (pasó el 13/12).
+        pull.then(ok => { if (ok !== false && Cloud.online) seedIfEmpty(); avisarCambio(); Cloud.flush(); Cloud.avisar(); });
+        Cloud.subscribe(avisarCambio);
+        Cloud.avisar();
+        return Cloud.enabled;
       }
+      await Promise.race([pull, new Promise(r => setTimeout(r, 8000))]);
       Cloud.subscribe(avisarCambio);
     }
     seedIfEmpty();
@@ -552,8 +579,8 @@
     };
   }
   function rutinasPorDefecto() { return rutinasPlanVerano(); }
-  function rutinasPlanVerano() {
-    return PLAN_VERANO.map((s, i) => ({
+  function rutinasPlanVerano(plan) {
+    return (plan || PLAN_VERANO).map((s, i) => ({
       id: uid('RT'), nombre: s.nombre, sub: s.sub, orden: i, planKey: s.key,
       ejercicios: s.ejercicios.map(([id, series, reps, rir, obj]) => Object.assign(
         ejercicioRutinaDesde(EJERCICIOS_BASE.find(e => e.id === id) || { id, nombre: id }),
@@ -588,7 +615,8 @@
     if (carrera) return { tipo: 'correr', plan: carrera, texto: carrera.txt };
     if (f >= INICIO_RUTINA && dow >= 1 && dow <= 5) {
       const p = PLAN_VERANO.find(x => x.dia === dow);
-      const r = p ? rutinaPlan(usuarioId, p.key) : null;
+      const v1 = PLAN_V1.find(x => x.dia === dow);
+      const r = (p ? rutinaPlan(usuarioId, p.key) : null) || (v1 ? rutinaPlan(usuarioId, v1.key) : null);
       const descarga = f >= DESCARGA.desde && f <= DESCARGA.hasta;
       const extra = dow === 3 && f >= HIIT_DESDE ? HIIT_TXT : '';
       return { tipo: 'gym', rutina: r, descarga, prueba: PRUEBAS[f] || '', extra,
@@ -1284,11 +1312,41 @@
     });
     d.usuarios.forEach(u => {
       ensureUsuarioShape(u);
+      // El plan sólo se carga en Mateo y Stalla. Los demás (chucky, Joaco) tienen sus rutinas: no tocar.
+      if (u.id !== 'US-mateo' && u.id !== 'US-stalla') return;
       if (!u.planVerano) cargarPlanVerano(u.id, esRutinaVieja(u));
-      else if ((u.id === 'US-mateo' || u.id === 'US-stalla') && (u.planVersion || 1) < PLAN_VERSION) cargarPlanVerano(u.id, 'plan');
+      else if ((u.planVersion || 1) < PLAN_VERSION) cargarPlanVerano(u.id, 'plan');
     });
     d._seeded = true;
     save();
+  }
+
+  /* ---------- Reparación del 13/12/2026 ----------
+     Un celular con datos viejos revivió dos usuarios duplicados (ya borrados) y le puso el plan
+     nuevo a chucky y Joaco. Esto los vuelve a borrar y les devuelve sus rutinas. Se corre a mano. */
+  function reparar13dic() {
+    const hecho = [];
+    ['US-1-zfjogf', 'US-6-qcwh01'].forEach(id => {
+      const c = load(); const i = c.usuarios.findIndex(u => u.id === id);
+      if (i >= 0) { c.usuarios.splice(i, 1); save(); Cloud.remove('usuarios', id, id); hecho.push('borrado ' + id); }
+    });
+    const joaco = getUsuario('US-1-zvok2w');
+    if (joaco && !joaco.reparado13dic) {
+      joaco.rutinas = rutinasPlanVerano(PLAN_V1); joaco.planVersion = 1; joaco.reparado13dic = true;
+      persistUsuario(joaco); hecho.push('Joaco: plan viejo');
+    }
+    const chucky = getUsuario('US-1-8enb4s');
+    if (chucky && !chucky.reparado13dic) {
+      const rs = rutinasPlanVerano(PLAN_V1);
+      const ses = getSesiones(chucky.id).find(s => s.tipoSesion === 'Hombros / brazos');
+      if (ses) rs.unshift({ id: uid('RT'), nombre: 'Hombros / brazos', sub: '', orden: 0,
+        ejercicios: (ses.ejercicios || []).map(e => ({ ejercicioId: e.ejercicioId, nombre: e.nombre, categoria: e.categoria || 'Otros',
+          tipo: e.tipo || 'carga', rango: e.rango || null, principal: !!e.principal, seriesObjetivo: Math.max(1, (e.series || []).length || 3) })) });
+      rs.forEach((r, i) => { r.orden = i; });
+      chucky.rutinas = rs; chucky.planVersion = 1; chucky.reparado13dic = true;
+      persistUsuario(chucky); hecho.push('chucky: ' + rs.map(r => r.nombre).join(', '));
+    }
+    return hecho;
   }
 
   /* ---------- API pública ---------- */
@@ -1307,7 +1365,7 @@
     OBJ_TIPOS, getObjetivos, crearObjetivo, actualizarObjetivo, eliminarObjetivo,
     valorActualObjetivo, progresoObjetivo, evaluarObjetivos,
     e1rm, exportar, importar, nowISO, todayISO,
-    PLAN_VERANO, PLAN_CORRER, INICIO_RUTINA, cargarPlanVerano, hoyToca,
+    PLAN_VERANO, PLAN_CORRER, INICIO_RUTINA, cargarPlanVerano, hoyToca, reparar13dic,
     MOMENTOS, macrosDe, getComidas, agregarComida, editarComida, eliminarComida, totalesDia, alimentosRecientes, metasDe,
     horasEntre, getSueno, suenoDe, guardarSueno, eliminarSueno, promedioSueno,
     getCarreras, guardarCarrera, eliminarCarrera, aguaDe, sumarAgua, crearAlimentoCustom, getAlimentos,
