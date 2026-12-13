@@ -30,6 +30,7 @@
     pliometria: { label: 'Pliometría',       campos: ['reps', 'altura', 'distancia'] },
     velocidad:  { label: 'Velocidad',        campos: ['distancia', 'tiempo'] },
     circuito:   { label: 'Vueltas y minutos', campos: ['vueltas', 'minutos'] },
+    minutos:    { label: 'Sólo minutos',      campos: ['minutos'] },
   };
 
   /* ============================================================
@@ -142,7 +143,7 @@
     { id: 'aductores',            nombre: 'Aductores (máquina)',    categoria: 'Pierna',    principal: false, tipo: 'carga',    rango: 'accesorio' },
     { id: 'abductores',           nombre: 'Abductores (máquina)',   categoria: 'Glúteo',    principal: false, tipo: 'carga',    rango: 'accesorio' },
     { id: 'soga',                 nombre: 'Gemelos · saltar la soga', categoria: 'Pierna',  principal: false, tipo: 'circuito', rango: 'accesorio' },
-    { id: 'core-11',              nombre: 'Core 11 minutos',        categoria: 'Core',      principal: false, tipo: 'circuito', rango: 'accesorio' },
+    { id: 'core-11',              nombre: 'Core 11 minutos',        categoria: 'Core',      principal: false, tipo: 'minutos', rango: 'accesorio' },
     // Velocidad
     { id: 'sprint-10',            nombre: 'Sprint 10 m',            categoria: 'Velocidad', principal: true,  tipo: 'velocidad', rango: null },
     { id: 'sprint-20',            nombre: 'Sprint 20 m',            categoria: 'Velocidad', principal: true,  tipo: 'velocidad', rango: null },
@@ -153,7 +154,7 @@
      PLAN VERANO 2026-27 (de G:\\Mi unidad\\Verano\\Gym\\PLAN ENTRENAMIENTO.md)
      [ejercicioId, series, reps, RIR]
      ============================================================ */
-  const PLAN_VERSION = 3; // 2 = rutina de Mateo y Stalla (13/12/2026)
+  const PLAN_VERSION = 4; // 2 = rutina de Mateo y Stalla (13/12/2026)
   const PLAN_VERANO = [
     { key: 'legs', nombre: 'Legs', sub: 'Pierna · lunes', dia: 1, ejercicios: [
       ['sentadilla', 3, '6-8', '2'], ['extension-cuadriceps', 3, '10-12', '1-2'], ['curl-femoral', 3, '10-12', '1-2'],

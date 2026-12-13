@@ -696,7 +696,7 @@
       ultimaTxt = ultima.series.filter(s => DB.serieValida(s)).map(s => {
         if (tipo === 'carga') return `${esc(s.peso || 0)}×${esc(s.reps)}`;
         if (tipo === 'velocidad') return `${esc(s.distancia || '?')}m ${s.tiempo ? 'en ' + esc(s.tiempo) + 's' : ''}`.trim();
-        if (tipo === 'circuito') return [s.vueltas ? esc(s.vueltas) + ' vueltas' : '', s.minutos ? esc(s.minutos) + ' min' : ''].filter(Boolean).join(' · ');
+        if (tipo === 'circuito' || tipo === 'minutos') return [s.vueltas ? esc(s.vueltas) + ' vueltas' : '', s.minutos ? esc(s.minutos) + ' min' : ''].filter(Boolean).join(' · ');
         return `${esc(s.reps)}${s.altura ? ' · ' + esc(s.altura) + 'cm' : ''}`;
       }).join(' · ');
     }
@@ -714,14 +714,14 @@
           <button class="ej-del" data-ej="${idx}" title="Quitar ejercicio">${ICONS.trash}</button>
         </div>
       </div>
-      ${tipo === 'circuito' ? `<div class="ej-obj">Objetivo: <b>${esc(ej.repsObjetivo || '')}</b></div>${circuitoEstado(ej, idx)}`
+      ${(tipo === 'circuito' || tipo === 'minutos') ? `<div class="ej-obj">Objetivo: <b>${esc(ej.repsObjetivo || '')}</b></div>${circuitoEstado(ej, idx)}`
         : ej.repsObjetivo ? `<div class="ej-obj">Objetivo: <b>${ej.series.length}×${esc(ej.repsObjetivo)}</b>${ej.rirObjetivo ? ` · RIR ${esc(ej.rirObjetivo)}` : ''}</div>` : ''}
       ${ultima ? `<div class="ej-last"><span>Última vez: ${ultimaTxt || '—'}</span><button class="ej-repetir" data-ej="${idx}" type="button">${ICONS.copy} Repetir</button></div>` : ''}
       <div class="ej-delta ${mejora ? 'show' : ''}" data-delta="${idx}">${mejora || ''}</div>
       ${prog ? `<div class="ej-hint ${prog.tipo === 'subir' ? 'up' : ''}"><span class="hint-ico">${prog.tipo === 'subir' ? ICONS.up : ICONS.info}</span>${esc(prog.texto)}</div>` : ''}
       ${cabecera}
       <div class="series-cont">${series}</div>
-      ${tipo === 'circuito' ? '' : `<button class="btn-ghost btn-sm add-serie" data-ej="${idx}">＋ Serie</button>`}
+      ${(tipo === 'circuito' || tipo === 'minutos') ? '' : `<button class="btn-ghost btn-sm add-serie" data-ej="${idx}">＋ Serie</button>`}
     </div>`;
   }
   // Core / soga: ¿completaron las vueltas y los minutos?
@@ -735,6 +735,7 @@
     const c = circuitoCompleto(ej);
     const estado = !c.cargado ? '' : c.ok ? '<span class="circ-ok">✔ Completo</span>'
       : `<span class="circ-falta">Faltó: ${[!c.okV ? 'vueltas' : '', !c.okM ? 'minutos' : ''].filter(Boolean).join(' y ')}</span>`;
+    if (!ej.vueltasObj && ej.minObj) return `<div class="circ-row" data-circ="${idx}"><button class="btn-sm circ-todo" data-ej="${idx}" type="button">✔ Hice los ${ej.minObj} minutos</button>${estado}</div>`;
     return `<div class="circ-row" data-circ="${idx}"><button class="btn-sm circ-todo" data-ej="${idx}" type="button">✔ Lo completé todo</button>${estado}</div>`;
   }
 
@@ -925,7 +926,7 @@
   function serieDetalleTxt(se, tipo, xMano) {
     if (tipo === 'carga') return `<b>${esc(se.peso || 0)}kg${xMano ? ' c/u' : ''}</b> × ${esc(se.reps)}${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
     if (tipo === 'velocidad') return `<b>${esc(se.distancia || '?')} m</b>${se.tiempo ? ` en <i>${esc(se.tiempo)}s</i>` : ''}`;
-    if (tipo === 'circuito') return `<b>${[se.vueltas ? esc(se.vueltas) + ' vueltas' : '', se.minutos ? esc(se.minutos) + ' min' : ''].filter(Boolean).join(' · ') || '—'}</b>`;
+    if (tipo === 'circuito' || tipo === 'minutos') return `<b>${[se.vueltas ? esc(se.vueltas) + ' vueltas' : '', se.minutos ? esc(se.minutos) + ' min' : ''].filter(Boolean).join(' · ') || '—'}</b>`;
     if (tipo === 'pliometria') return `<b>${esc(se.reps)} reps</b>${se.altura ? ` · ${esc(se.altura)}cm` : ''}${se.distancia ? ` · ${esc(se.distancia)}m` : ''}`;
     return `<b>${esc(se.reps)} reps</b>${se.rir !== '' && se.rir != null ? ` <i>RIR ${esc(se.rir)}</i>` : ''}`;
   }
