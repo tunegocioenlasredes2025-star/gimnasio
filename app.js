@@ -1266,7 +1266,7 @@
     if (crono) {
       const b = state.borrador;
       const mmss = ms => { const t = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-      const hora = ts => new Date(ts).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      const hora = ts => new Date(ts).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
       const pintarCrono = () => {
         crono.innerHTML = b.fin
           ? `<div class="crono-t"><small>Terminaste · ${hora(b.inicio)} a ${hora(b.fin)}</small><b>${Math.max(1, Math.round((b.fin - b.inicio) / 60000))} min</b></div><button class="btn-ghost btn-sm" id="crono-seguir" type="button">Seguir</button>`
