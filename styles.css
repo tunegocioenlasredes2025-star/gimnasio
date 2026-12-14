@@ -1332,3 +1332,9 @@ body { background: var(--bg); background-attachment: scroll; letter-spacing: 0; 
 .circ-todo { border-color: var(--primary) !important; color: var(--primary); }
 .circ-ok { color: #5fd6cf; font-weight: 800; font-size: 13.5px; }
 .circ-falta { color: var(--secondary); font-weight: 700; font-size: 13.5px; }
+/* Cronómetro de la sesión */
+.crono { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
+.crono .crono-t { display: flex; flex-direction: column; min-width: 0; }
+.crono .crono-t small { color: var(--muted, #94a3b8); font-size: 12.5px; }
+.crono .crono-t b { font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.crono .btn-sm { flex: none; }

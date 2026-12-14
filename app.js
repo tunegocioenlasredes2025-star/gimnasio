@@ -630,6 +630,7 @@
         <button class="link-back" id="cancelar-sesion">‹ Cancelar</button>
         <button class="btn-primary btn-save" id="guardar-sesion">${state.editandoId ? 'Guardar cambios' : 'Guardar'}</button>
       </div>
+      ${!state.editandoId && b.inicio ? `<div class="card crono" id="crono"></div>` : ''}
       <div class="card meta-card">
         <input class="input-title" id="meta-tipo" value="${esc(b.tipoSesion)}" placeholder="Nombre de la sesión"/>
         <div class="field block">
@@ -757,6 +758,8 @@
       });
       state.borrador = b;
     }
+    // Cronómetro: arranca al tocar Empezar
+    state.borrador.inicio = Date.now(); state.borrador.fin = null;
     state.editandoId = null;
     render();
   }
@@ -1123,6 +1126,8 @@
     b.tipoSesion = $('#meta-tipo').value.trim() || 'Entrenamiento';
     b.fecha = $('#meta-fecha').value || DB.todayISO();
     b.duracion = $('#meta-duracion').value;
+    // Si no tocó Terminar ni escribió la duración, se calcula sola con el cronómetro
+    if (!b.duracion && b.inicio && !state.editandoId) b.duracion = String(Math.max(1, Math.round(((b.fin || Date.now()) - b.inicio) / 60000)));
     b.observaciones = $('#meta-obs').value.trim();
   }
   function guardar() {
@@ -1255,6 +1260,34 @@
     }));
     inDur.addEventListener('input', () => { state.borrador.duracion = inDur.value; pintarDur(); });
     pintarDur();
+
+    // Cronómetro de la sesión (Empezar → Terminar); la duración se puede cambiar a mano igual
+    const crono = $('#crono');
+    if (crono) {
+      const b = state.borrador;
+      const mmss = ms => { const t = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+      const hora = ts => new Date(ts).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      const pintarCrono = () => {
+        crono.innerHTML = b.fin
+          ? `<div class="crono-t"><small>Terminaste · ${hora(b.inicio)} a ${hora(b.fin)}</small><b>${Math.max(1, Math.round((b.fin - b.inicio) / 60000))} min</b></div><button class="btn-ghost btn-sm" id="crono-seguir" type="button">Seguir</button>`
+          : `<div class="crono-t"><small>⏱ Entrenando desde las ${hora(b.inicio)}</small><b id="crono-reloj">${mmss(Date.now() - b.inicio)}</b></div><button class="btn-primary btn-sm" id="crono-fin" type="button">Terminar</button>`;
+        const fin = $('#crono-fin'), seguir = $('#crono-seguir');
+        if (fin) fin.addEventListener('click', () => {
+          b.fin = Date.now();
+          inDur.value = String(Math.max(1, Math.round((b.fin - b.inicio) / 60000)));
+          b.duracion = inDur.value; pintarDur(); pintarCrono();
+          toast('Listo: ' + inDur.value + ' min. Revisá y guardá');
+        });
+        if (seguir) seguir.addEventListener('click', () => { b.fin = null; pintarCrono(); });
+      };
+      pintarCrono();
+      clearInterval(state.cronoTimer);
+      state.cronoTimer = setInterval(() => {
+        const r = document.getElementById('crono-reloj');
+        if (!document.getElementById('crono') || state.borrador !== b) { clearInterval(state.cronoTimer); return; }
+        if (r) r.textContent = mmss(Date.now() - b.inicio);
+      }, 1000);
+    }
     ['#guardar-sesion', '#guardar-sesion-2'].forEach(sel => { const el = $(sel); if (el) el.addEventListener('click', guardar); });
     const del = $('#eliminar-sesion');
     if (del) del.addEventListener('click', () => { if (confirm('¿Eliminar este entrenamiento? No se puede deshacer.')) { DB.eliminarSesion(state.editandoId); state.borrador = null; state.editandoId = null; state.tab = 'historial'; render(); } });
