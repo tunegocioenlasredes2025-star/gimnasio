@@ -1198,7 +1198,7 @@
   // Comidas
   function getComidas(usuarioId, fecha) {
     return load().comidas.filter(x => x.usuarioId === usuarioId && (!fecha || x.fecha === fecha))
-      .sort((a, b) => (MOMENTOS.indexOf(a.momento) - MOMENTOS.indexOf(b.momento)) || ((a.creado || '').localeCompare(b.creado || '')));
+      .sort((a, b) => (MOMENTOS.indexOf(a.momento) - MOMENTOS.indexOf(b.momento)) || (String(a.creado || '').localeCompare(String(b.creado || ''))));
   }
   function agregarComida(usuarioId, d) {
     const al = d.alimento || {};
