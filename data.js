@@ -288,7 +288,8 @@
     return `${prefix}-${t}-${r}`;
   }
   function nowISO() { return new Date().toISOString(); }
-  function todayISO() { return new Date().toISOString().slice(0, 10); }
+  function isoLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function todayISO() { return isoLocal(new Date()); }
   const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
 
   /* ============================================================
@@ -891,7 +892,7 @@
   function resumenSemana(usuarioId) {
     const now = new Date();
     const inicioSemana = new Date(now); const day = (now.getDay() + 6) % 7; inicioSemana.setDate(now.getDate() - day); inicioSemana.setHours(0, 0, 0, 0);
-    const iso = inicioSemana.toISOString().slice(0, 10);
+    const iso = isoLocal(inicioSemana);
     let entrenamientos = 0, volumen = 0, ejercicios = 0, series = 0;
     getSesiones(usuarioId).forEach(s => {
       const f = new Date(s.fecha + 'T00:00:00');
@@ -1259,7 +1260,7 @@
   }
   function eliminarSueno(id) { borrar('sueno', id); }
   function promedioSueno(usuarioId, dias) {
-    const lim = new Date(); lim.setDate(lim.getDate() - (dias || 7)); const iso = lim.toISOString().slice(0, 10);
+    const lim = new Date(); lim.setDate(lim.getDate() - (dias || 7)); const iso = isoLocal(lim);
     const regs = getSueno(usuarioId).filter(x => x.fecha > iso && num(x.horas) > 0);
     if (!regs.length) return { prom: 0, n: 0 };
     return { prom: r1(regs.reduce((a, x) => a + num(x.horas), 0) / regs.length), n: regs.length };
