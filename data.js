@@ -618,7 +618,10 @@
     if (f >= INICIO_RUTINA && dow >= 1 && dow <= 5) {
       const p = PLAN_VERANO.find(x => x.dia === dow);
       const v1 = PLAN_V1.find(x => x.dia === dow);
-      const r = (p ? rutinaPlan(usuarioId, p.key) : null) || (v1 ? rutinaPlan(usuarioId, v1.key) : null);
+      // Cambio puntual de rutina para una fecha (usuario.rutinaPorFecha = { 'YYYY-MM-DD': rutinaId })
+      const uu = getUsuario(usuarioId);
+      const idFecha = uu && uu.rutinaPorFecha && uu.rutinaPorFecha[f];
+      const r = (idFecha ? getRutina(usuarioId, idFecha) : null) || (p ? rutinaPlan(usuarioId, p.key) : null) || (v1 ? rutinaPlan(usuarioId, v1.key) : null);
       const descarga = f >= DESCARGA.desde && f <= DESCARGA.hasta;
       const extra = dow === 3 && f >= HIIT_DESDE ? HIIT_TXT : '';
       return { tipo: 'gym', rutina: r, descarga, prueba: PRUEBAS[f] || '', extra,
